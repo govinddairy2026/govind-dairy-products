@@ -1,25 +1,24 @@
 async function loadApp(){
- const {data:member,error}=await db.from("store_members")
-  .select("store_id,role")
+ const result = await db.from("store_members")
+  .select("store_id,role,user_id")
   .eq("user_id",currentUser.id)
   .maybeSingle();
 
- if(error){
-  document.getElementById("loginMessage").textContent=
-   "Membership Error: "+error.message;
-  await db.auth.signOut();
+ const out=document.getElementById("loginMessage");
+
+ if(result.error){
+  out.textContent="Error: "+result.error.message;
   return;
  }
 
- if(!member){
-  document.getElementById("loginMessage").textContent=
-   "इस User की Store Membership नहीं मिली।";
-  await db.auth.signOut();
+ if(!result.data){
+  out.textContent="Login User ID: "+currentUser.id+
+  " | Membership नहीं मिली।";
   return;
  }
 
- storeId=member.store_id;
- userRole=member.role;
+ storeId=result.data.store_id;
+ userRole=result.data.role;
 
  document.getElementById("userRole").textContent=
   userRole==="owner"?"Owner":"Employee";
