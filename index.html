@@ -1,0 +1,329 @@
+
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#267849">
+<title>Govind Dairy Products</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--green:#267849;--green2:#4f9b68;--orange:#ef9a3c;--bg:#f4f7f5;--red:#d96b6b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font-family:Arial,"Noto Sans Devanagari",sans-serif;color:#26352b}
+header{background:linear-gradient(120deg,var(--green),var(--green2));color:white;padding:17px 20px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+header h2{margin:0;font-size:21px}
+header small{display:block;margin-top:5px}
+button{border:0;border-radius:8px;padding:11px 15px;background:var(--green);color:white;font-weight:bold;cursor:pointer}
+button.orange{background:var(--orange);color:#35200b}
+button.red{background:var(--red)}
+button.light{background:#e8f2eb;color:var(--green)}
+input,select,textarea{width:100%;padding:12px;border:1px solid #ccd8cf;border-radius:8px;font-size:15px;margin:6px 0 13px;background:white}
+label{font-weight:bold;font-size:14px}
+.login-wrap{max-width:420px;margin:55px auto;padding:20px}
+.card{background:white;border-radius:13px;padding:18px;margin:14px 0;box-shadow:0 2px 10px #0000000b}
+.login-title{text-align:center;color:var(--green)}
+main{max-width:1200px;margin:auto;padding:14px}
+nav{display:flex;gap:8px;overflow-x:auto;padding:12px;background:white;position:sticky;top:0;z-index:2}
+nav button{white-space:nowrap}
+nav button.active{background:var(--orange);color:#30200e}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.stat{padding:20px;background:white;border-radius:12px;border-left:5px solid var(--orange)}
+.stat strong{font-size:24px;display:block;margin-top:8px}
+table{width:100%;border-collapse:collapse;min-width:550px}
+th,td{padding:11px;border-bottom:1px solid #e5ebe6;text-align:left;font-size:14px}
+th{background:#edf5ef;color:var(--green)}
+.table-wrap{overflow-x:auto}
+.hidden{display:none!important}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>*{flex:1}
+.notice{padding:11px;border-radius:8px;background:#fff5e8;color:#805016;margin:10px 0}
+#message{margin:10px 0;font-weight:bold}
+footer{text-align:center;color:#77847a;padding:25px}
+</style>
+</head>
+<body>
+
+<section id="loginPage" class="login-wrap">
+ <div class="card">
+  <h2 class="login-title">GOVIND DAIRY PRODUCTS</h2>
+  <p style="text-align:center">ग्राहक • बिक्री • भुगतान • हिसाब</p>
+  <h3>Login करें</h3>
+  <label>Email</label>
+  <input id="loginEmail" type="email" placeholder="अपना Email लिखें">
+  <label>Password</label>
+  <input id="loginPassword" type="password" placeholder="अपना Password लिखें">
+  <button style="width:100%" onclick="login()">Login</button>
+  <div id="loginMessage"></div>
+ </div>
+</section>
+
+<section id="appPage" class="hidden">
+<header>
+ <div>
+  <h2>GOVIND DAIRY PRODUCTS</h2>
+  <small>ग्राहक उधार • जमा • बाकी हिसाब</small>
+ </div>
+ <div>
+  <small id="userRole">Owner</small>
+  <small id="cloudStatus">● Cloud Connected</small>
+  <button class="light" onclick="logout()">Logout</button>
+ </div>
+</header>
+
+<nav>
+ <button class="active" onclick="showPage('dashboard',this)">Dashboard</button>
+ <button onclick="showPage('customers',this)">Customers</button>
+ <button onclick="showPage('products',this)">Products</button>
+ <button onclick="showPage('sales',this)">Sale Entry</button>
+ <button onclick="showPage('payments',this)">Payment</button>
+ <button onclick="showPage('ledger',this)">Customer Ledger</button>
+ <button onclick="showPage('reports',this)">Reports</button>
+ <button onclick="showPage('employees',this)">Employees</button>
+ <button onclick="showPage('settings',this)">Settings</button>
+</nav>
+
+<main>
+<div id="message"></div>
+
+<section id="dashboard" class="page">
+ <h2>Dashboard</h2>
+ <div class="grid">
+  <div class="stat">कुल ग्राहक<strong id="totalCustomers">0</strong></div>
+  <div class="stat">कुल Products<strong id="totalProducts">0</strong></div>
+  <div class="stat">कुल बिक्री<strong id="totalSales">₹0</strong></div>
+  <div class="stat">कुल भुगतान<strong id="totalPayments">₹0</strong></div>
+ </div>
+ <div class="card">
+  <h3>Govind Dairy Products</h3>
+  <p>आपका अकाउंट क्लाउड से जुड़ा हुआ है।</p>
+ </div>
+</section>
+
+<section id="customers" class="page hidden">
+ <h2>Customer Management</h2>
+ <div class="card">
+  <h3>नया Customer जोड़ें</h3>
+  <label>Customer Name</label><input id="cName" placeholder="ग्राहक का नाम">
+  <label>Mobile Number</label><input id="cMobile" placeholder="मोबाइल नंबर">
+  <label>Address</label><textarea id="cAddress" placeholder="पूरा पता"></textarea>
+  <label>Opening Balance (₹)</label><input id="cOpening" type="number" step="0.01" value="0">
+  <label>Opening Balance का प्रकार</label>
+  <select id="cOpeningType"><option value="Dr">उधार (Dr)</option><option value="Cr">जमा (Cr)</option></select>
+  <button onclick="addCustomer()">Customer Save करें</button>
+ </div>
+ <div class="card">
+  <h3>Customer List</h3>
+  <input id="customerSearch" placeholder="नाम या मोबाइल से खोजें" oninput="renderCustomers()">
+  <div class="table-wrap"><table>
+   <thead><tr><th>नाम</th><th>मोबाइल</th><th>पता</th><th>Opening Balance</th></tr></thead>
+   <tbody id="customerRows"></tbody>
+  </table></div>
+ </div>
+</section>
+
+<section id="products" class="page hidden">
+ <h2>Product Management</h2>
+ <div class="card">
+  <h3>नया Product जोड़ें</h3>
+  <label>Product Name</label>
+  <input id="pName" placeholder="Product का नाम">
+  <button onclick="addProduct()">Product Save करें</button>
+ </div>
+ <div class="card">
+  <h3>Product List</h3>
+  <div class="table-wrap"><table>
+   <thead><tr><th>क्रम</th><th>Product Name</th></tr></thead>
+   <tbody id="productRows"></tbody>
+  </table></div>
+ </div>
+</section>
+
+<section id="sales" class="page hidden">
+ <h2>Sale Entry</h2>
+ <div class="notice">Sale Entry और Bill Number की सुविधा अगले चरण में जोड़ी जाएगी।</div>
+</section>
+
+<section id="payments" class="page hidden">
+ <h2>Payment Receipt</h2>
+ <div class="notice">Payment Receipt और Receipt Number की सुविधा अगले चरण में जोड़ी जाएगी।</div>
+</section>
+
+<section id="ledger" class="page hidden">
+ <h2>Customer Ledger</h2>
+ <div class="notice">Customer Ledger, Running Balance और Date Filters अगले चरण में जोड़े जाएंगे।</div>
+</section>
+
+<section id="reports" class="page hidden">
+ <h2>Reports</h2>
+ <div class="notice">Reports और PDF/Excel सुविधा अगले चरण में जोड़ी जाएगी।</div>
+</section>
+
+<section id="employees" class="page hidden">
+ <h2>Employee Management</h2>
+ <div class="notice">Owner द्वारा Employee बनाने और Permission देने की सुविधा अगले चरण में जोड़ी जाएगी।</div>
+</section>
+
+<section id="settings" class="page hidden">
+ <h2>Shop Settings</h2>
+ <div class="card">
+  <p><b>GOVIND DAIRY PRODUCTS</b></p>
+  <p>दुकान का पता और मोबाइल नंबर अगले चरण में सेट किए जाएंगे।</p>
+ </div>
+</section>
+</main>
+<footer>GOVIND DAIRY PRODUCTS</footer>
+</section>
+
+<script>
+const SUPABASE_URL = "https://nlvgzmrpdeucaomllmtu.supabase.co";
+const SUPABASE_KEY = "sb_publishable_FURoNdjv2rddnn5YOx-DsQ_CQO_-f3N";
+const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+let currentUser=null;
+let storeId=null;
+let userRole=null;
+let customers=[];
+let products=[];
+
+function msg(text,isError=false){
+ const el=document.getElementById("message");
+ el.textContent=text;
+ el.style.color=isError?"#bd3333":"#267849";
+}
+
+async function login(){
+ const email=document.getElementById("loginEmail").value.trim();
+ const password=document.getElementById("loginPassword").value;
+ const out=document.getElementById("loginMessage");
+ if(!email||!password){out.textContent="Email और Password भरें";return;}
+ out.textContent="Login हो रहा है...";
+ const {data,error}=await db.auth.signInWithPassword({email,password});
+ if(error){out.textContent="Login Error: "+error.message;return;}
+ currentUser=data.user;
+ await loadApp();
+}
+
+async function loadApp(){
+ const {data:member,error}=await db.from("store_members")
+  .select("store_id,role,active")
+  .eq("user_id",currentUser.id)
+  .maybeSingle();
+
+ if(error||!member||member.active===false){
+  await db.auth.signOut();
+  document.getElementById("loginMessage").textContent="इस User की Store Membership नहीं मिली।";
+  return;
+ }
+ storeId=member.store_id;
+ userRole=member.role;
+ document.getElementById("userRole").textContent=userRole==="owner"?"Owner":"Employee";
+ document.getElementById("loginPage").classList.add("hidden");
+ document.getElementById("appPage").classList.remove("hidden");
+ await loadData();
+}
+
+async function logout(){
+ await db.auth.signOut();
+ currentUser=null;storeId=null;
+ document.getElementById("appPage").classList.add("hidden");
+ document.getElementById("loginPage").classList.remove("hidden");
+ document.getElementById("loginPassword").value="";
+}
+
+function showPage(id,btn){
+ document.querySelectorAll(".page").forEach(p=>p.classList.add("hidden"));
+ document.getElementById(id).classList.remove("hidden");
+ document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
+ btn.classList.add("active");
+ if(id==="customers")loadCustomers();
+ if(id==="products")loadProducts();
+}
+
+async function loadData(){
+ document.getElementById("cloudStatus").textContent="● Cloud Sync चालू";
+ await loadCustomers();
+ await loadProducts();
+}
+
+async function loadCustomers(){
+ const {data,error}=await db.from("customers")
+  .select("*").eq("store_id",storeId).order("name");
+ if(error){msg("Customer Load Error: "+error.message,true);return;}
+ customers=data||[];
+ renderCustomers();
+ document.getElementById("totalCustomers").textContent=customers.length;
+}
+
+function renderCustomers(){
+ const search=(document.getElementById("customerSearch")?.value||"").toLowerCase();
+ const list=customers.filter(c=>
+  (c.name||"").toLowerCase().includes(search)||
+  (c.mobile||"").includes(search)
+ );
+ document.getElementById("customerRows").innerHTML=list.map(c=>{
+  const bal=Number(c.opening_balance||0);
+  return `<tr>
+   <td>${esc(c.name)}</td><td>${esc(c.mobile||"")}</td>
+   <td>${esc(c.address||"")}</td>
+   <td>₹${Math.abs(bal).toFixed(2)} ${bal<0?"Cr":"Dr"}</td>
+  </tr>`;
+ }).join("");
+}
+
+async function addCustomer(){
+ const name=document.getElementById("cName").value.trim();
+ const mobile=document.getElementById("cMobile").value.trim();
+ const address=document.getElementById("cAddress").value.trim();
+ let opening=Number(document.getElementById("cOpening").value||0);
+ if(!name){msg("Customer का नाम लिखें",true);return;}
+ if(document.getElementById("cOpeningType").value==="Cr")opening=-opening;
+
+ const {error}=await db.from("customers").insert({
+  store_id:storeId,name,mobile,address,opening_balance:opening
+ });
+ if(error){msg("Save Error: "+error.message,true);return;}
+ document.getElementById("cName").value="";
+ document.getElementById("cMobile").value="";
+ document.getElementById("cAddress").value="";
+ document.getElementById("cOpening").value="0";
+ msg("Customer सफलतापूर्वक Save हो गया।");
+ await loadCustomers();
+}
+
+async function loadProducts(){
+ const {data,error}=await db.from("products")
+  .select("*").eq("store_id",storeId).order("name");
+ if(error){msg("Product Load Error: "+error.message,true);return;}
+ products=data||[];
+ document.getElementById("productRows").innerHTML=products.map((p,i)=>
+  `<tr><td>${i+1}</td><td>${esc(p.name)}</td></tr>`
+ ).join("");
+ document.getElementById("totalProducts").textContent=products.length;
+}
+
+async function addProduct(){
+ const name=document.getElementById("pName").value.trim();
+ if(!name){msg("Product का नाम लिखें",true);return;}
+ const {error}=await db.from("products").insert({store_id:storeId,name});
+ if(error){msg("Product Save Error: "+error.message,true);return;}
+ document.getElementById("pName").value="";
+ msg("Product सफलतापूर्वक Save हो गया।");
+ await loadProducts();
+}
+
+function esc(value){
+ return String(value??"").replace(/[&<>"']/g,ch=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[ch]));
+}
+
+db.auth.getSession().then(async({data})=>{
+ if(data.session){
+  currentUser=data.session.user;
+  await loadApp();
+ }
+});
+</script>
+</body>
+</html>
