@@ -173,7 +173,14 @@ footer{text-align:center;color:#77847a;padding:25px}
   </select>
 
   <label>Quantity</label>
-  <input type="number" id="saleQty" step="0.01" min="0" placeholder="Quantity">
+<div style="display:flex;gap:8px;">
+ <input type="number" id="saleQty" step="0.01" min="0" placeholder="Quantity">
+ <select id="saleUnit" style="max-width:120px;">
+  <option value="Litre">Litre</option>
+  <option value="KG">KG</option>
+  <option value="Pc">Pc</option>
+ </select>
+</div>
 
   <label>Rate (₹)</label>
   <input type="number" id="saleRate" step="0.01" min="0" placeholder="Rate खुद भरें">
@@ -199,6 +206,9 @@ footer{text-align:center;color:#77847a;padding:25px}
   </div>
 
   <h3>Total: ₹<span id="saleTotal">0.00</span></h3>
+  <button type="button" onclick="printSaleBill()" style="background:#ef9a3c;color:#30200e;">
+ बिल Print करें
+</button>
   <button type="button" onclick="saveSale()">Sale Bill Save करें</button>
  </div>
 </section>
@@ -445,7 +455,7 @@ function addSaleItem(){
   product_id:product.id,
   product_name:product.name,
   quantity:qty,
-  unit:"",
+  unit:document.getElementById("saleUnit").value,
   rate:rate,
   amount:qty*rate
  });
@@ -466,7 +476,7 @@ function renderSaleItems(){
  rows.innerHTML=saleItems.map((item,index)=>`
   <tr>
    <td>${esc(item.product_name)}</td>
-   <td>${item.quantity}</td>
+   <td>${item.quantity} ${esc(item.unit)}</td>
    <td>₹${item.rate.toFixed(2)}</td>
    <td>₹${item.amount.toFixed(2)}</td>
    <td>
@@ -488,81 +498,79 @@ function removeSaleItem(index){
 
 async function saveSale(){
 
- if(userRole!=="owner" && userPermissions.sale_add!==true){
-  showMessage("आपको Sale Bill बनाने की Permission नहीं है।",true);
+function printSaleBill(){
+
+ if(saleItems.length===0){
+  showMessage("पहले बिल में Product जोड़ें।",true);
   return;
  }
 
  const customerId=document.getElementById("saleCustomer").value;
- const billDate=document.getElementById("saleDate").value;
+ const customer=customers.find(c=>c.id===customerId);
 
- if(!customerId){
+ if(!customer){
   showMessage("Customer चुनें।",true);
   return;
  }
 
- if(!billDate){
-  showMessage("Sale Date चुनें।",true);
-  return;
- }
-
- if(saleItems.length===0){
-  showMessage("बिल में कम से कम एक Product जोड़ें।",true);
-  return;
- }
-
+ const billDate=document.getElementById("saleDate").value;
  const total=saleItems.reduce((sum,item)=>sum+item.amount,0);
- const billNumber="GDP-"+Date.now();
 
- const {data:sale,error:saleError}=await db
-  .from("sales")
-  .insert({
-   store_id:storeId,
-   customer_id:customerId,
-   bill_number:billNumber,
-   bill_date:billDate,
-   current_bill_amount:total,
-   paid_amount:0,
-   previous_balance_included:false,
-   previous_balance_amount:0,
-   created_by:currentUser.id
-  })
-  .select()
-  .single();
+ const rows=saleItems.map((item,index)=>`
+  <tr>
+   <td>${index+1}</td>
+   <td>${esc(item.product_name)}</td>
+   <td>${item.quantity} ${esc(item.unit)}</td>
+   <td>₹${item.rate.toFixed(2)}</td>
+   <td>₹${item.amount.toFixed(2)}</td>
+  </tr>
+ `).join("");
 
- if(saleError){
-  showMessage("Sale Save Error: "+saleError.message,true);
+ const w=window.open("","_blank");
+
+ if(!w){
+  showMessage("Print के लिए Browser में Pop-up Allow करें।",true);
   return;
  }
 
- const items=saleItems.map(item=>({
-  store_id:storeId,
-  sale_id:sale.id,
-  product_id:item.product_id,
-  product_name:item.product_name,
-  quantity:item.quantity,
-  unit:item.unit,
-  rate:item.rate,
-  amount:item.amount
- }));
+ w.document.write(`
+  <!DOCTYPE html>
+  <html lang="hi">
+  <head>
+   <meta charset="UTF-8">
+   <title>Govind Dairy Products Bill</title>
+   <style>
+    body{font-family:Arial;padding:25px;color:#222}
+    h2,p{text-align:center;margin:5px}
+    table{width:100%;border-collapse:collapse;margin-top:25px}
+    th,td{border:1px solid #777;padding:9px;text-align:left}
+    th{background:#eee}
+    .total{text-align:right;margin-top:20px;font-size:20px;font-weight:bold}
+   </style>
+  </head>
+  <body>
+   <h2>GOVIND DAIRY PRODUCTS</h2>
+   <p>SALE BILL</p>
+   <hr>
+   <p style="text-align:left"><b>Customer:</b> ${esc(customer.name)}</p>
+   <p style="text-align:left"><b>Mobile:</b> ${esc(customer.mobile||"")}</p>
+   <p style="text-align:left"><b>Date:</b> ${esc(billDate)}</p>
+   <table>
+    <thead>
+     <tr><th>क्रम</th><th>Product</th><th>Quantity</th><th>Rate</th><th>Amount</th></tr>
+    </thead>
+    <tbody>${rows}</tbody>
+   </table>
+   <div class="total">कुल राशि: ₹${total.toFixed(2)}</div>
+   <p style="margin-top:50px">धन्यवाद! फिर आइए।</p>
+   <script>
+    window.onload=function(){window.print();}
+   <\/script>
+  </body>
+  </html>
+ `);
 
- const {error:itemError}=await db
-  .from("sale_items")
-  .insert(items);
-
- if(itemError){
-  showMessage("Bill बना लेकिन Product Save नहीं हुए: "+itemError.message,true);
-  return;
- }
-
- saleItems=[];
- renderSaleItems();
-
- document.getElementById("saleCustomer").value="";
- document.getElementById("saleDate").value=
-  new Date().toISOString().slice(0,10);
-
- showMessage("Sale Bill सफलतापूर्वक Save हो गया। Bill No: "+billNumber);
+ w.document.close();
 }
  
 async function loadCustomers(){
