@@ -394,7 +394,31 @@ async function loadData(){
 }
 
  async function loadSaleOptions(){
- function addSaleItem(){
+async function loadSaleOptions(){
+
+ const customerSelect=document.getElementById("saleCustomer");
+ const productSelect=document.getElementById("saleProduct");
+
+ customerSelect.innerHTML='<option value="">Customer चुनें</option>';
+ productSelect.innerHTML='<option value="">Product चुनें</option>';
+
+ customers.forEach(c=>{
+  customerSelect.innerHTML+=`
+   <option value="${c.id}">${esc(c.name)}</option>
+  `;
+ });
+
+ products.forEach(p=>{
+  productSelect.innerHTML+=`
+   <option value="${p.id}">${esc(p.name)}</option>
+  `;
+ });
+
+ document.getElementById("saleDate").value=
+  new Date().toISOString().slice(0,10);
+}
+
+function addSaleItem(){
 
  const productId=document.getElementById("saleProduct").value;
  const qty=Number(document.getElementById("saleQty").value);
@@ -463,7 +487,7 @@ function removeSaleItem(index){
  renderSaleItems();
 }
 
- async function saveSale(){
+async function saveSale(){
 
  if(userRole!=="owner" && userPermissions.sale_add!==true){
   showMessage("आपको Sale Bill बनाने की Permission नहीं है।",true);
@@ -489,7 +513,6 @@ function removeSaleItem(index){
  }
 
  const total=saleItems.reduce((sum,item)=>sum+item.amount,0);
-
  const billNumber="GDP-"+Date.now();
 
  const {data:sale,error:saleError}=await db
@@ -541,28 +564,6 @@ function removeSaleItem(index){
   new Date().toISOString().slice(0,10);
 
  showMessage("Sale Bill सफलतापूर्वक Save हो गया। Bill No: "+billNumber);
-}
-  
- const customerSelect=document.getElementById("saleCustomer");
- const productSelect=document.getElementById("saleProduct");
-
- customerSelect.innerHTML='<option value="">Customer चुनें</option>';
- productSelect.innerHTML='<option value="">Product चुनें</option>';
-
- customers.forEach(c=>{
-  customerSelect.innerHTML+=`
-   <option value="${c.id}">${esc(c.name)}</option>
-  `;
- });
-
- products.forEach(p=>{
-  productSelect.innerHTML+=`
-   <option value="${p.id}">${esc(p.name)}</option>
-  `;
- });
-
- document.getElementById("saleDate").value=
-  new Date().toISOString().slice(0,10);
 }
  
 async function loadCustomers(){
