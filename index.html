@@ -211,6 +211,23 @@ footer{text-align:center;color:#77847a;padding:25px}
 </button>
   <button type="button" onclick="saveSale()">Sale Bill Save करें</button>
  </div>
+ <div class="card">
+ <h3>Saved Bills</h3>
+ <div class="table-wrap">
+  <table>
+   <thead>
+    <tr>
+     <th>Bill Number</th>
+     <th>Date</th>
+     <th>Customer</th>
+     <th>Amount</th>
+     <th>Action</th>
+    </tr>
+   </thead>
+   <tbody id="savedBillRows"></tbody>
+  </table>
+ </div>
+</div>
 </section>
 
 <section id="payments" class="page hidden">
@@ -393,6 +410,7 @@ function showPage(id,btn){
 
  if(id==="customers")loadCustomers();
  if(id==="products")loadProducts();
+ if(id==="sales")loadSavedBills();
  if(id==="employees")loadEmployees();
 }
  
@@ -571,6 +589,7 @@ async function saveSale(){
  document.getElementById("saleDate").value=new Date().toISOString().slice(0,10);
 
  showMessage("Sale Bill सफलतापूर्वक Save हो गया। Bill No: "+billNumber);
+ await loadSavedBills();
 }
 
 function printSaleBill(){
@@ -637,6 +656,127 @@ function printSaleBill(){
     <tbody>${rows}</tbody>
    </table>
    <div class="total">कुल राशि: ₹${total.toFixed(2)}</div>
+   <p style="margin-top:50px">धन्यवाद! फिर आइए।</p>
+   <script>
+    window.onload=function(){window.print();}
+   <\/script>
+  </body>
+  </html>
+ `);
+
+ w.document.close();
+}
+
+ 
+async function loadSavedBills(){
+
+ const tbody=document.getElementById("savedBillRows");
+ tbody.innerHTML="<tr><td colspan='5'>Loading...</td></tr>";
+
+ const {data,error}=await db
+  .from("sales")
+  .select("*")
+  .eq("store_id",storeId)
+  .order("bill_date",{ascending:false});
+
+ if(error){
+  tbody.innerHTML="<tr><td colspan='5'>"+esc(error.message)+"</td></tr>";
+  return;
+ }
+
+ if(!data || data.length===0){
+  tbody.innerHTML="<tr><td colspan='5'>अभी कोई Saved Bill नहीं है।</td></tr>";
+  return;
+ }
+
+ tbody.innerHTML=data.map(s=>{
+  const customer=customers.find(c=>c.id===s.customer_id);
+  return `<tr>
+   <td>${esc(s.bill_number)}</td>
+   <td>${esc(s.bill_date)}</td>
+   <td>${esc(customer?.name||"Customer")}</td>
+   <td>₹${Number(s.current_bill_amount||0).toFixed(2)}</td>
+   <td>
+    <button onclick="printSavedBill('${s.id}')">Print</button>
+   </td>
+  </tr>`;
+ }).join("");
+}
+ 
+async function printSavedBill(saleId){
+
+ const {data:sale,error}=await db
+  .from("sales")
+  .select("*")
+  .eq("id",saleId)
+  .eq("store_id",storeId)
+  .single();
+
+ if(error || !sale){
+  showMessage("Bill नहीं मिला: "+(error?.message||""),true);
+  return;
+ }
+
+ const {data:items,error:itemError}=await db
+  .from("sale_items")
+  .select("*")
+  .eq("sale_id",saleId)
+  .eq("store_id",storeId);
+
+ if(itemError){
+  showMessage("Bill Items Load Error: "+itemError.message,true);
+  return;
+ }
+
+ const customer=customers.find(c=>c.id===sale.customer_id);
+
+ const rows=(items||[]).map((item,index)=>`
+  <tr>
+   <td>${index+1}</td>
+   <td>${esc(item.product_name)}</td>
+   <td>${item.quantity} ${esc(item.unit)}</td>
+   <td>₹${Number(item.rate).toFixed(2)}</td>
+   <td>₹${Number(item.amount).toFixed(2)}</td>
+  </tr>
+ `).join("");
+
+ const w=window.open("","_blank");
+
+ if(!w){
+  showMessage("Print के लिए Browser में Pop-up Allow करें।",true);
+  return;
+ }
+
+ w.document.write(`
+  <!DOCTYPE html>
+  <html lang="hi">
+  <head>
+   <meta charset="UTF-8">
+   <title>Govind Dairy Products Bill</title>
+   <style>
+    body{font-family:Arial;padding:25px;color:#222}
+    h2,p{text-align:center;margin:5px}
+    table{width:100%;border-collapse:collapse;margin-top:25px}
+    th,td{border:1px solid #777;padding:9px;text-align:left}
+    th{background:#eee}
+    .total{text-align:right;margin-top:20px;font-size:20px;font-weight:bold}
+   </style>
+  </head>
+  <body>
+   <h2>GOVIND DAIRY PRODUCTS</h2>
+   <p>SALE BILL</p>
+   <hr>
+   <p style="text-align:left"><b>Bill No:</b> ${esc(sale.bill_number)}</p>
+   <p style="text-align:left"><b>Customer:</b> ${esc(customer?.name||"")}</p>
+   <p style="text-align:left"><b>Mobile:</b> ${esc(customer?.mobile||"")}</p>
+   <p style="text-align:left"><b>Date:</b> ${esc(sale.bill_date)}</p>
+   <table>
+    <thead>
+     <tr><th>क्रम</th><th>Product</th><th>Quantity</th><th>Rate</th><th>Amount</th></tr>
+    </thead>
+    <tbody>${rows}</tbody>
+   </table>
+   <div class="total">कुल राशि: ₹${Number(sale.current_bill_amount||0).toFixed(2)}</div>
    <p style="margin-top:50px">धन्यवाद! फिर आइए।</p>
    <script>
     window.onload=function(){window.print();}
