@@ -450,6 +450,10 @@ async function loadProducts(){
 }
 
 async function addProduct(){
+  if(userRole!=="owner" && userPermissions.product_add!==true){
+  showMessage("आपको Product जोड़ने की Permission नहीं है।",true);
+  return;
+ }
  const name=document.getElementById("pName").value.trim();
 
  if(!name){
@@ -473,6 +477,10 @@ async function addProduct(){
 }
 
  async function editProduct(id){
+   if(userRole!=="owner" && userPermissions.product_edit!==true){
+  showMessage("आपको Product Edit करने की Permission नहीं है।",true);
+  return;
+ }
  const product=products.find(p=>p.id===id);
  if(!product)return;
 
@@ -500,6 +508,10 @@ async function addProduct(){
 }
 
 async function deleteProduct(id){
+  if(userRole!=="owner" && userPermissions.product_delete!==true){
+  showMessage("आपको Product Delete करने की Permission नहीं है।",true);
+  return;
+ }
  const product=products.find(p=>p.id===id);
  if(!product)return;
 
