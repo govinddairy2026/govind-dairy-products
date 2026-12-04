@@ -140,7 +140,13 @@ footer{text-align:center;color:#77847a;padding:25px}
   <h3>Product List</h3>
   <div class="table-wrap">
    <table>
-    <thead><tr><th>क्रम</th><th>Product Name</th></tr></thead>
+    <thead>
+ <tr>
+  <th>क्रम</th>
+  <th>Product Name</th>
+  <th>Action</th>
+ </tr>
+</thead>
     <tbody id="productRows"></tbody>
    </table>
   </div>
@@ -430,8 +436,15 @@ async function loadProducts(){
  products=data||[];
 
  document.getElementById("productRows").innerHTML=products.map((p,i)=>
-  `<tr><td>${i+1}</td><td>${esc(p.name)}</td></tr>`
- ).join("");
+ `<tr>
+  <td>${i+1}</td>
+  <td>${esc(p.name)}</td>
+  <td>
+   <button onclick="editProduct('${p.id}')">Edit</button>
+   <button onclick="deleteProduct('${p.id}')" style="background:#d96b6b">Delete</button>
+  </td>
+ </tr>`
+).join("");
 
  document.getElementById("totalProducts").textContent=products.length;
 }
@@ -459,6 +472,53 @@ async function addProduct(){
  await loadProducts();
 }
 
+ async function editProduct(id){
+ const product=products.find(p=>p.id===id);
+ if(!product)return;
+
+ const newName=prompt("Product का नया नाम लिखें:",product.name);
+
+ if(newName===null)return;
+
+ if(!newName.trim()){
+  showMessage("Product का नाम खाली नहीं हो सकता।",true);
+  return;
+ }
+
+ const {error}=await db.from("products")
+  .update({name:newName.trim()})
+  .eq("id",id)
+  .eq("store_id",storeId);
+
+ if(error){
+  showMessage("Product Edit Error: "+error.message,true);
+  return;
+ }
+
+ showMessage("Product सफलतापूर्वक Edit हो गया।");
+ await loadProducts();
+}
+
+async function deleteProduct(id){
+ const product=products.find(p=>p.id===id);
+ if(!product)return;
+
+ if(!confirm("क्या आप "+product.name+" को Delete करना चाहते हैं?"))return;
+
+ const {error}=await db.from("products")
+  .delete()
+  .eq("id",id)
+  .eq("store_id",storeId);
+
+ if(error){
+  showMessage("Product Delete Error: "+error.message,true);
+  return;
+ }
+
+ showMessage("Product सफलतापूर्वक Delete हो गया।");
+ await loadProducts();
+}
+ 
  async function addEmployee(){
  const name=document.getElementById("empName").value.trim();
  const address=document.getElementById("empAddress").value.trim();
