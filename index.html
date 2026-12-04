@@ -169,7 +169,23 @@ footer{text-align:center;color:#77847a;padding:25px}
 
 <section id="employees" class="page hidden">
  <h2>Employee Management</h2>
- <div class="notice">Owner द्वारा Employee बनाने और Permission देने की सुविधा अगले चरण में जोड़ी जाएगी।</div>
+
+ <div class="card">
+  <h3>नया Employee जोड़ें</h3>
+
+  <label>Employee Name</label>
+  <input id="empName" type="text" placeholder="कर्मचारी का नाम">
+
+  <label>Employee Email</label>
+  <input id="empEmail" type="email" placeholder="कर्मचारी का Email">
+
+  <label>Temporary Password</label>
+  <input id="empPassword" type="password" placeholder="कम से कम 8 अक्षर">
+
+  <button onclick="addEmployee()">Employee Save करें</button>
+
+  <div id="employeeMessage"></div>
+ </div>
 </section>
 
 <section id="settings" class="page hidden">
@@ -252,6 +268,13 @@ async function loadApp(){
  document.getElementById("userRole").textContent=
   userRole==="owner"?"Owner":"Employee";
 
+ document.querySelector('nav button[onclick*="employees"]')
+ .classList.toggle("hidden",userRole!=="owner");
+ if(userRole!=="owner" && document.getElementById("employees").classList.contains("hidden")===false){
+ document.getElementById("employees").classList.add("hidden");
+ document.getElementById("dashboard").classList.remove("hidden");
+}
+ 
  document.getElementById("loginPage").classList.add("hidden");
  document.getElementById("appPage").classList.remove("hidden");
 
@@ -269,15 +292,22 @@ async function logout(){
 }
 
 function showPage(id,btn){
+
+ if(id==="employees" && userRole!=="owner"){
+  showMessage("केवल Owner ही Employee Management खोल सकता है।",true);
+  return;
+ }
+
  document.querySelectorAll(".page").forEach(p=>p.classList.add("hidden"));
  document.getElementById(id).classList.remove("hidden");
+
  document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
  btn.classList.add("active");
 
  if(id==="customers")loadCustomers();
  if(id==="products")loadProducts();
 }
-
+ 
 async function loadData(){
  document.getElementById("cloudStatus").textContent="● Cloud Sync चालू";
  await loadCustomers();
@@ -399,6 +429,62 @@ async function addProduct(){
  await loadProducts();
 }
 
+ async function addEmployee(){
+ const name=document.getElementById("empName").value.trim();
+ const email=document.getElementById("empEmail").value.trim();
+ const password=document.getElementById("empPassword").value;
+ const out=document.getElementById("employeeMessage");
+
+ if(userRole!=="owner"){
+  out.textContent="केवल Owner Employee जोड़ सकता है।";
+  out.style.color="red";
+  return;
+ }
+
+ if(!name||!email||!password){
+  out.textContent="सभी जानकारी भरें।";
+  out.style.color="red";
+  return;
+ }
+
+ if(password.length<8){
+  out.textContent="Password कम से कम 8 अक्षर का होना चाहिए।";
+  out.style.color="red";
+  return;
+ }
+
+ out.textContent="Employee Save हो रहा है...";
+ out.style.color="#267849";
+
+ const {data,error}=await db.functions.invoke("create-employee",{
+  body:{
+   store_id:storeId,
+   name:name,
+   email:email,
+   password:password
+  }
+ });
+
+ if(error){
+  out.textContent="Error: "+error.message;
+  out.style.color="red";
+  return;
+ }
+
+ if(data?.error){
+  out.textContent="Error: "+data.error;
+  out.style.color="red";
+  return;
+ }
+
+ document.getElementById("empName").value="";
+ document.getElementById("empEmail").value="";
+ document.getElementById("empPassword").value="";
+
+ out.textContent="Employee सफलतापूर्वक जोड़ दिया गया।";
+ out.style.color="green";
+}
+ 
 function esc(value){
  return String(value??"").replace(/[&<>"']/g,ch=>({
   "&":"&amp;",
