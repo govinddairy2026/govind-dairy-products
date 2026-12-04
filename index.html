@@ -155,7 +155,52 @@ footer{text-align:center;color:#77847a;padding:25px}
 
 <section id="sales" class="page hidden">
  <h2>Sale Entry</h2>
- <div class="notice">Sale Entry और Bill Number की सुविधा अगले चरण में जोड़ी जाएगी।</div>
+
+ <div class="card">
+  <h3>नया Sale Bill</h3>
+
+  <label>Sale Date</label>
+  <input type="date" id="saleDate">
+
+  <label>Customer चुनें</label>
+  <select id="saleCustomer">
+   <option value="">Customer चुनें</option>
+  </select>
+
+  <label>Product चुनें</label>
+  <select id="saleProduct">
+   <option value="">Product चुनें</option>
+  </select>
+
+  <label>Quantity</label>
+  <input type="number" id="saleQty" step="0.01" min="0" placeholder="Quantity">
+
+  <label>Rate (₹)</label>
+  <input type="number" id="saleRate" step="0.01" min="0" placeholder="Rate खुद भरें">
+
+  <button type="button" onclick="addSaleItem()">बिल में Product जोड़ें</button>
+ </div>
+
+ <div class="card">
+  <h3>Bill Items</h3>
+  <div class="table-wrap">
+   <table>
+    <thead>
+     <tr>
+      <th>Product</th>
+      <th>Quantity</th>
+      <th>Rate</th>
+      <th>Amount</th>
+      <th>Action</th>
+     </tr>
+    </thead>
+    <tbody id="saleItemRows"></tbody>
+   </table>
+  </div>
+
+  <h3>Total: ₹<span id="saleTotal">0.00</span></h3>
+  <button type="button" onclick="saveSale()">Sale Bill Save करें</button>
+ </div>
 </section>
 
 <section id="payments" class="page hidden">
@@ -239,6 +284,7 @@ let storeId=null;
 let userRole=null;
 let customers=[];
 let products=[];
+let saleItems=[];
 
 function showMessage(text,isError=false){
  const el=document.getElementById("message");
@@ -344,8 +390,181 @@ async function loadData(){
  document.getElementById("cloudStatus").textContent="● Cloud Sync चालू";
  await loadCustomers();
  await loadProducts();
+ await loadSaleOptions();
 }
 
+ async function loadSaleOptions(){
+ function addSaleItem(){
+
+ const productId=document.getElementById("saleProduct").value;
+ const qty=Number(document.getElementById("saleQty").value);
+ const rate=Number(document.getElementById("saleRate").value);
+
+ if(!productId){
+  showMessage("पहले Product चुनें।",true);
+  return;
+ }
+
+ if(qty<=0){
+  showMessage("सही Quantity भरें।",true);
+  return;
+ }
+
+ if(rate<=0){
+  showMessage("सही Rate भरें।",true);
+  return;
+ }
+
+ const product=products.find(p=>p.id===productId);
+ if(!product)return;
+
+ saleItems.push({
+  product_id:product.id,
+  product_name:product.name,
+  quantity:qty,
+  unit:"",
+  rate:rate,
+  amount:qty*rate
+ });
+
+ renderSaleItems();
+
+ document.getElementById("saleQty").value="";
+ document.getElementById("saleRate").value="";
+ document.getElementById("saleProduct").value="";
+
+ showMessage("Product बिल में जुड़ गया।");
+}
+
+function renderSaleItems(){
+
+ const rows=document.getElementById("saleItemRows");
+
+ rows.innerHTML=saleItems.map((item,index)=>`
+  <tr>
+   <td>${esc(item.product_name)}</td>
+   <td>${item.quantity}</td>
+   <td>₹${item.rate.toFixed(2)}</td>
+   <td>₹${item.amount.toFixed(2)}</td>
+   <td>
+    <button type="button" onclick="removeSaleItem(${index})"
+     style="background:#d96b6b">हटाएँ</button>
+   </td>
+  </tr>
+ `).join("");
+
+ const total=saleItems.reduce((sum,item)=>sum+item.amount,0);
+
+ document.getElementById("saleTotal").textContent=total.toFixed(2);
+}
+
+function removeSaleItem(index){
+ saleItems.splice(index,1);
+ renderSaleItems();
+}
+
+ async function saveSale(){
+
+ if(userRole!=="owner" && userPermissions.sale_add!==true){
+  showMessage("आपको Sale Bill बनाने की Permission नहीं है।",true);
+  return;
+ }
+
+ const customerId=document.getElementById("saleCustomer").value;
+ const billDate=document.getElementById("saleDate").value;
+
+ if(!customerId){
+  showMessage("Customer चुनें।",true);
+  return;
+ }
+
+ if(!billDate){
+  showMessage("Sale Date चुनें।",true);
+  return;
+ }
+
+ if(saleItems.length===0){
+  showMessage("बिल में कम से कम एक Product जोड़ें।",true);
+  return;
+ }
+
+ const total=saleItems.reduce((sum,item)=>sum+item.amount,0);
+
+ const billNumber="GDP-"+Date.now();
+
+ const {data:sale,error:saleError}=await db
+  .from("sales")
+  .insert({
+   store_id:storeId,
+   customer_id:customerId,
+   bill_number:billNumber,
+   bill_date:billDate,
+   current_bill_amount:total,
+   paid_amount:0,
+   previous_balance_included:false,
+   previous_balance_amount:0,
+   created_by:currentUser.id
+  })
+  .select()
+  .single();
+
+ if(saleError){
+  showMessage("Sale Save Error: "+saleError.message,true);
+  return;
+ }
+
+ const items=saleItems.map(item=>({
+  store_id:storeId,
+  sale_id:sale.id,
+  product_id:item.product_id,
+  product_name:item.product_name,
+  quantity:item.quantity,
+  unit:item.unit,
+  rate:item.rate,
+  amount:item.amount
+ }));
+
+ const {error:itemError}=await db
+  .from("sale_items")
+  .insert(items);
+
+ if(itemError){
+  showMessage("Bill बना लेकिन Product Save नहीं हुए: "+itemError.message,true);
+  return;
+ }
+
+ saleItems=[];
+ renderSaleItems();
+
+ document.getElementById("saleCustomer").value="";
+ document.getElementById("saleDate").value=
+  new Date().toISOString().slice(0,10);
+
+ showMessage("Sale Bill सफलतापूर्वक Save हो गया। Bill No: "+billNumber);
+}
+  
+ const customerSelect=document.getElementById("saleCustomer");
+ const productSelect=document.getElementById("saleProduct");
+
+ customerSelect.innerHTML='<option value="">Customer चुनें</option>';
+ productSelect.innerHTML='<option value="">Product चुनें</option>';
+
+ customers.forEach(c=>{
+  customerSelect.innerHTML+=`
+   <option value="${c.id}">${esc(c.name)}</option>
+  `;
+ });
+
+ products.forEach(p=>{
+  productSelect.innerHTML+=`
+   <option value="${p.id}">${esc(p.name)}</option>
+  `;
+ });
+
+ document.getElementById("saleDate").value=
+  new Date().toISOString().slice(0,10);
+}
+ 
 async function loadCustomers(){
  const {data,error}=await db.from("customers")
   .select("*")
