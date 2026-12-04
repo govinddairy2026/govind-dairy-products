@@ -496,7 +496,82 @@ function removeSaleItem(index){
  renderSaleItems();
 }
 
+
 async function saveSale(){
+
+ if(userRole!=="owner" && userPermissions.sale_add!==true){
+  showMessage("आपको Sale Bill बनाने की Permission नहीं है।",true);
+  return;
+ }
+
+ const customerId=document.getElementById("saleCustomer").value;
+ const billDate=document.getElementById("saleDate").value;
+
+ if(!customerId){
+  showMessage("Customer चुनें।",true);
+  return;
+ }
+
+ if(!billDate){
+  showMessage("Sale Date चुनें।",true);
+  return;
+ }
+
+ if(saleItems.length===0){
+  showMessage("बिल में कम से कम एक Product जोड़ें।",true);
+  return;
+ }
+
+ const total=saleItems.reduce((sum,item)=>sum+item.amount,0);
+ const billNumber="GDP-"+Date.now();
+
+ const {data:sale,error:saleError}=await db
+  .from("sales")
+  .insert({
+   store_id:storeId,
+   customer_id:customerId,
+   bill_number:billNumber,
+   bill_date:billDate,
+   current_bill_amount:total,
+   paid_amount:0,
+   previous_balance_included:false,
+   previous_balance_amount:0,
+   created_by:currentUser.id
+  })
+  .select()
+  .single();
+
+ if(saleError){
+  showMessage("Sale Save Error: "+saleError.message,true);
+  return;
+ }
+
+ const items=saleItems.map(item=>({
+  store_id:storeId,
+  sale_id:sale.id,
+  product_id:item.product_id,
+  product_name:item.product_name,
+  quantity:item.quantity,
+  unit:item.unit,
+  rate:item.rate,
+  amount:item.amount
+ }));
+
+ const {error:itemError}=await db.from("sale_items").insert(items);
+
+ if(itemError){
+  showMessage("Bill बना लेकिन Product Save नहीं हुए: "+itemError.message,true);
+  return;
+ }
+
+ saleItems=[];
+ renderSaleItems();
+
+ document.getElementById("saleCustomer").value="";
+ document.getElementById("saleDate").value=new Date().toISOString().slice(0,10);
+
+ showMessage("Sale Bill सफलतापूर्वक Save हो गया। Bill No: "+billNumber);
+}
 
 function printSaleBill(){
 
