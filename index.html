@@ -272,7 +272,7 @@ async function loadApp(){
 
  const {data:member,error}=await db
   .from("store_members")
-  .select("store_id,role")
+  .select("store_id,role,permissions")
   .eq("user_id",currentUser.id)
   .maybeSingle();
 
@@ -288,6 +288,7 @@ async function loadApp(){
 
  storeId=member.store_id;
  userRole=member.role;
+ userPermissions=member.permissions||{};
 
  document.getElementById("userRole").textContent=
   userRole==="owner"?"Owner":"Employee";
@@ -375,6 +376,10 @@ function renderCustomers(){
 }
 
 async function addCustomer(){
+  if(userRole!=="owner" && userPermissions.customer_add!==true){
+  showMessage("आपको Customer जोड़ने की Permission नहीं है।",true);
+  return;
+ }
  const name=document.getElementById("cName").value.trim();
  const mobile=document.getElementById("cMobile").value.trim();
  const address=document.getElementById("cAddress").value.trim();
