@@ -205,11 +205,19 @@ footer{text-align:center;color:#77847a;padding:25px}
    </table>
   </div>
 
-  <h3>Total: ₹<span id="saleTotal">0.00</span></h3>
-  <button type="button" onclick="printSaleBill()" style="background:#ef9a3c;color:#30200e;">
- बिल Print करें
-</button>
-  <button type="button" onclick="saveSale()">Sale Bill Save करें</button>
+ <h3>Total: ₹<span id="saleTotal">0.00</span></h3>
+
+<label>Paid Amount (₹)</label>
+<input type="number" id="salePaidAmount" step="0.01" min="0" value="0"
+ placeholder="ग्राहक ने कितना भुगतान किया">
+
+<label>क्या Previous Balance इस बिल में जोड़ना है?</label>
+<select id="includePreviousBalance">
+ <option value="no">नहीं</option>
+ <option value="yes">हाँ</option>
+</select>
+
+<button type="button" onclick="saveSale()">Sale Bill Save करें</button>
  </div>
  <div class="card">
  <h3>Saved Bills</h3>
@@ -541,19 +549,40 @@ async function saveSale(){
  }
 
  const total=saleItems.reduce((sum,item)=>sum+item.amount,0);
- const billNumber="GDP-"+Date.now();
+ const paidAmount=Number(document.getElementById("salePaidAmount").value||0);
+const includePrevious=document.getElementById("includePreviousBalance").value==="yes";
+
+if(paidAmount<0 || paidAmount>total){
+ showMessage("Paid Amount सही भरें।",true);
+ return;
+}
+
+const {data:ledgerRows,error:ledgerError}=await db
+ .from("customer_ledger")
+ .select("debit,credit")
+ .eq("customer_id",customerId);
+
+if(ledgerError){
+ showMessage("Previous Balance Load Error: "+ledgerError.message,true);
+ return;
+}
+
+const previousBalance=(ledgerRows||[]).reduce(
+ (sum,row)=>sum+Number(row.debit||0)-Number(row.credit||0),0
+);
+
+const previousIncluded=includePrevious && previousBalance>0;
 
  const {data:sale,error:saleError}=await db
   .from("sales")
   .insert({
    store_id:storeId,
    customer_id:customerId,
-   bill_number:billNumber,
    bill_date:billDate,
    current_bill_amount:total,
-   paid_amount:0,
-   previous_balance_included:false,
-   previous_balance_amount:0,
+paid_amount:paidAmount,
+previous_balance_included:previousIncluded,
+previous_balance_amount:previousIncluded?previousBalance:0,
    created_by:currentUser.id
   })
   .select()
@@ -588,86 +617,10 @@ async function saveSale(){
  document.getElementById("saleCustomer").value="";
  document.getElementById("saleDate").value=new Date().toISOString().slice(0,10);
 
- showMessage("Sale Bill सफलतापूर्वक Save हो गया। Bill No: "+billNumber);
+ showMessage("Sale Bill सफलतापूर्वक Save हो गया। Bill No: "+sale.bill_number);
  await loadSavedBills();
 }
 
-function printSaleBill(){
-
- if(saleItems.length===0){
-  showMessage("पहले बिल में Product जोड़ें।",true);
-  return;
- }
-
- const customerId=document.getElementById("saleCustomer").value;
- const customer=customers.find(c=>c.id===customerId);
-
- if(!customer){
-  showMessage("Customer चुनें।",true);
-  return;
- }
-
- const billDate=document.getElementById("saleDate").value;
- const total=saleItems.reduce((sum,item)=>sum+item.amount,0);
-
- const rows=saleItems.map((item,index)=>`
-  <tr>
-   <td>${index+1}</td>
-   <td>${esc(item.product_name)}</td>
-   <td>${item.quantity} ${esc(item.unit)}</td>
-   <td>₹${item.rate.toFixed(2)}</td>
-   <td>₹${item.amount.toFixed(2)}</td>
-  </tr>
- `).join("");
-
- const w=window.open("","_blank");
-
- if(!w){
-  showMessage("Print के लिए Browser में Pop-up Allow करें।",true);
-  return;
- }
-
- w.document.write(`
-  <!DOCTYPE html>
-  <html lang="hi">
-  <head>
-   <meta charset="UTF-8">
-   <title>Govind Dairy Products Bill</title>
-   <style>
-    body{font-family:Arial;padding:25px;color:#222}
-    h2,p{text-align:center;margin:5px}
-    table{width:100%;border-collapse:collapse;margin-top:25px}
-    th,td{border:1px solid #777;padding:9px;text-align:left}
-    th{background:#eee}
-    .total{text-align:right;margin-top:20px;font-size:20px;font-weight:bold}
-   </style>
-  </head>
-  <body>
-   <h2>GOVIND DAIRY PRODUCTS</h2>
-   <p>SALE BILL</p>
-   <hr>
-   <p style="text-align:left"><b>Customer:</b> ${esc(customer.name)}</p>
-   <p style="text-align:left"><b>Mobile:</b> ${esc(customer.mobile||"")}</p>
-   <p style="text-align:left"><b>Date:</b> ${esc(billDate)}</p>
-   <table>
-    <thead>
-     <tr><th>क्रम</th><th>Product</th><th>Quantity</th><th>Rate</th><th>Amount</th></tr>
-    </thead>
-    <tbody>${rows}</tbody>
-   </table>
-   <div class="total">कुल राशि: ₹${total.toFixed(2)}</div>
-   <p style="margin-top:50px">धन्यवाद! फिर आइए।</p>
-   <script>
-    window.onload=function(){window.print();}
-   <\/script>
-  </body>
-  </html>
- `);
-
- w.document.close();
-}
-
- 
 async function loadSavedBills(){
 
  const tbody=document.getElementById("savedBillRows");
@@ -703,7 +656,15 @@ async function loadSavedBills(){
  }).join("");
 }
  
+
 async function printSavedBill(saleId){
+
+ const w=window.open("","_blank");
+
+ if(!w){
+  showMessage("Print के लिए Browser में Pop-up Allow करें।",true);
+  return;
+ }
 
  const {data:sale,error}=await db
   .from("sales")
@@ -713,6 +674,7 @@ async function printSavedBill(saleId){
   .single();
 
  if(error || !sale){
+  w.close();
   showMessage("Bill नहीं मिला: "+(error?.message||""),true);
   return;
  }
@@ -724,27 +686,91 @@ async function printSavedBill(saleId){
   .eq("store_id",storeId);
 
  if(itemError){
+  w.close();
   showMessage("Bill Items Load Error: "+itemError.message,true);
   return;
  }
 
  const customer=customers.find(c=>c.id===sale.customer_id);
 
+ const currentAmount=Number(sale.current_bill_amount||0);
+ const paidAmount=Number(sale.paid_amount||0);
+ const previousIncluded=Boolean(sale.previous_balance_included);
+ const previousBalance=previousIncluded
+  ? Number(sale.previous_balance_amount||0)
+  : 0;
+
+ const totalAmount=currentAmount+previousBalance;
+ const newBalance=totalAmount-paidAmount;
+
+ function amountWords(amount){
+  amount=Math.round(Number(amount)||0);
+
+  const ones=["","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten","Eleven","Twelve","Thirteen","Fourteen","Fifteen","Sixteen","Seventeen","Eighteen","Nineteen"];
+  const tens=["","","Twenty","Thirty","Forty","Fifty","Sixty","Seventy","Eighty","Ninety"];
+
+  function underThousand(n){
+   let s="";
+   if(n>=100){
+    s+=ones[Math.floor(n/100)]+" Hundred ";
+    n%=100;
+   }
+   if(n>=20){
+    s+=tens[Math.floor(n/10)]+" ";
+    n%=10;
+   }
+   if(n>0) s+=ones[n]+" ";
+   return s.trim();
+  }
+
+  if(amount===0) return "Zero Rupees Only";
+
+  let result="";
+  const crore=Math.floor(amount/10000000);
+  amount%=10000000;
+  const lakh=Math.floor(amount/100000);
+  amount%=100000;
+  const thousand=Math.floor(amount/1000);
+  amount%=1000;
+
+  if(crore) result+=underThousand(crore)+" Crore ";
+  if(lakh) result+=underThousand(lakh)+" Lakh ";
+  if(thousand) result+=underThousand(thousand)+" Thousand ";
+  if(amount) result+=underThousand(amount)+" ";
+
+  return result.trim()+" Rupees Only";
+ }
+
  const rows=(items||[]).map((item,index)=>`
   <tr>
    <td>${index+1}</td>
    <td>${esc(item.product_name)}</td>
-   <td>${item.quantity} ${esc(item.unit)}</td>
-   <td>₹${Number(item.rate).toFixed(2)}</td>
-   <td>₹${Number(item.amount).toFixed(2)}</td>
+   <td>${Number(item.quantity)}</td>
+   <td>${esc(item.unit||"")}</td>
+   <td>₹${Number(item.rate||0).toFixed(2)}</td>
+   <td>₹${Number(item.amount||0).toFixed(2)}</td>
   </tr>
  `).join("");
 
- const w=window.open("","_blank");
+ let amountDetails="";
 
- if(!w){
-  showMessage("Print के लिए Browser में Pop-up Allow करें।",true);
-  return;
+ if(previousIncluded){
+  amountDetails=`
+   <div class="amount-row"><span>Current Bill Amount</span><b>₹${currentAmount.toFixed(2)}</b></div>
+   <div class="amount-row"><span>Previous Balance</span><b>₹${previousBalance.toFixed(2)}</b></div>
+   <div class="amount-row total-row"><span>TOTAL</span><b>₹${totalAmount.toFixed(2)}</b></div>
+   <div class="amount-row"><span>Paid Amount</span><b>₹${paidAmount.toFixed(2)}</b></div>
+   <div class="amount-row balance-row"><span>New Balance</span><b>₹${newBalance.toFixed(2)}</b></div>
+   <p class="words"><b>New Balance in Words:</b> ${amountWords(newBalance)}</p>
+  `;
+ }else if(paidAmount>0){
+  amountDetails=`
+   <div class="amount-row"><span>Current Bill Amount</span><b>₹${currentAmount.toFixed(2)}</b></div>
+   <div class="amount-row total-row"><span>TOTAL</span><b>₹${currentAmount.toFixed(2)}</b></div>
+   <div class="amount-row"><span>Paid Amount</span><b>₹${paidAmount.toFixed(2)}</b></div>
+   <div class="amount-row balance-row"><span>New Balance</span><b>₹${newBalance.toFixed(2)}</b></div>
+   <p class="words"><b>New Balance in Words:</b> ${amountWords(newBalance)}</p>
+  `;
  }
 
  w.document.write(`
@@ -752,32 +778,93 @@ async function printSavedBill(saleId){
   <html lang="hi">
   <head>
    <meta charset="UTF-8">
-   <title>Govind Dairy Products Bill</title>
+   <title>Govind Dairy Products - ${esc(sale.bill_number)}</title>
    <style>
-    body{font-family:Arial;padding:25px;color:#222}
-    h2,p{text-align:center;margin:5px}
+    *{box-sizing:border-box}
+    body{font-family:Arial,sans-serif;color:#222;margin:25px;font-size:14px}
+    h2,p{margin:5px 0}
+    .center{text-align:center}
+    .shop-name{font-size:25px;font-weight:bold}
+    .invoice-title{font-size:19px;font-weight:bold;margin-top:12px}
+    .details{display:flex;justify-content:space-between;margin-top:25px;gap:25px}
+    .details div{width:50%;line-height:1.8}
+    .right{text-align:right}
     table{width:100%;border-collapse:collapse;margin-top:25px}
-    th,td{border:1px solid #777;padding:9px;text-align:left}
+    th,td{border:1px solid #555;padding:9px;text-align:center}
     th{background:#eee}
-    .total{text-align:right;margin-top:20px;font-size:20px;font-weight:bold}
+    td:nth-child(2){text-align:left}
+    .amount-words{margin-top:15px;line-height:1.7}
+    .amount-box{width:340px;margin:20px 0 0 auto}
+    .amount-row{display:flex;justify-content:space-between;gap:15px;padding:7px 4px;border-bottom:1px solid #ddd}
+    .total-row{font-size:16px;border-top:1px solid #333;border-bottom:2px solid #333}
+    .balance-row{font-size:16px;font-weight:bold}
+    .words{margin-top:10px;line-height:1.6}
+    .signatures{display:flex;justify-content:space-between;margin-top:75px}
+    .signatures div{width:40%;border-top:1px solid #555;text-align:center;padding-top:8px}
+    .thanks{text-align:center;margin-top:35px;font-weight:bold}
+    @media print{
+     body{margin:12mm}
+     @page{size:A4;margin:10mm}
+    }
    </style>
   </head>
   <body>
-   <h2>GOVIND DAIRY PRODUCTS</h2>
-   <p>SALE BILL</p>
+   <div class="center">
+    <div class="shop-name">GOVIND DAIRY PRODUCTS</div>
+    <p>पता: दुकान का पूरा पता यहाँ जोड़ें</p>
+    <p>मोबाइल: दुकान का मोबाइल नंबर यहाँ जोड़ें</p>
+    <div class="invoice-title">SALE INVOICE</div>
+   </div>
+
    <hr>
-   <p style="text-align:left"><b>Bill No:</b> ${esc(sale.bill_number)}</p>
-   <p style="text-align:left"><b>Customer:</b> ${esc(customer?.name||"")}</p>
-   <p style="text-align:left"><b>Mobile:</b> ${esc(customer?.mobile||"")}</p>
-   <p style="text-align:left"><b>Date:</b> ${esc(sale.bill_date)}</p>
+
+   <div class="details">
+    <div>
+     <b>Customer Details</b><br>
+     Name: ${esc(customer?.name||"")}<br>
+     Mobile: ${esc(customer?.mobile||"")}<br>
+     Address: ${esc(customer?.address||"")}
+    </div>
+    <div class="right">
+     <b>Invoice Details</b><br>
+     Bill No.: ${esc(sale.bill_number||"")}<br>
+     Date: ${esc(sale.bill_date||"")}
+    </div>
+   </div>
+
    <table>
     <thead>
-     <tr><th>क्रम</th><th>Product</th><th>Quantity</th><th>Rate</th><th>Amount</th></tr>
+     <tr>
+      <th>S.No.</th>
+      <th>Product</th>
+      <th>Qty</th>
+      <th>Unit</th>
+      <th>Rate</th>
+      <th>Amount</th>
+     </tr>
     </thead>
-    <tbody>${rows}</tbody>
+    <tbody>
+     ${rows}
+     <tr>
+      <td colspan="5" class="right"><b>Total</b></td>
+      <td><b>₹${currentAmount.toFixed(2)}</b></td>
+     </tr>
+    </tbody>
    </table>
-   <div class="total">कुल राशि: ₹${Number(sale.current_bill_amount||0).toFixed(2)}</div>
-   <p style="margin-top:50px">धन्यवाद! फिर आइए।</p>
+
+   <div class="amount-words">
+    <b>Amount in Words:</b> ${amountWords(currentAmount)}
+   </div>
+
+   ${amountDetails ? `<div class="amount-box">${amountDetails}</div>` : ""}
+
+   <div class="signatures">
+    <div>Customer Signature</div>
+    <div>Authorized Signature</div>
+   </div>
+
+   <div class="thanks">Thank You! Visit Again.</div>
+
    <script>
     window.onload=function(){window.print();}
    <\/script>
