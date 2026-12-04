@@ -189,6 +189,22 @@ footer{text-align:center;color:#77847a;padding:25px}
   <button onclick="addEmployee()">Employee Save करें</button>
 
   <div id="employeeMessage"></div>
+  <div class="card">
+ <h3>Employee List</h3>
+ <div class="table-wrap">
+  <table>
+   <thead>
+    <tr>
+     <th>नाम</th>
+     <th>Email</th>
+     <th>मोबाइल</th>
+     <th>पता</th>
+    </tr>
+   </thead>
+   <tbody id="employeeRows"></tbody>
+  </table>
+ </div>
+</div>
  </div>
 </section>
 
@@ -310,6 +326,7 @@ function showPage(id,btn){
 
  if(id==="customers")loadCustomers();
  if(id==="products")loadProducts();
+ if(id==="employees")loadEmployees();
 }
  
 async function loadData(){
@@ -491,6 +508,42 @@ async function addProduct(){
 
  out.textContent="Employee सफलतापूर्वक जोड़ दिया गया।";
  out.style.color="green";
+}
+
+ async function loadEmployees(){
+
+ const out=document.getElementById("employeeRows");
+ out.innerHTML="<tr><td colspan='4'>Loading...</td></tr>";
+
+ const {data,error}=await db.functions.invoke("list-employees",{
+  body:{store_id:storeId}
+ });
+
+ if(error){
+  out.innerHTML="<tr><td colspan='4'>Error: "+esc(error.message)+"</td></tr>";
+  return;
+ }
+
+ if(data?.error){
+  out.innerHTML="<tr><td colspan='4'>"+esc(data.error)+"</td></tr>";
+  return;
+ }
+
+ const employees=data.employees||[];
+
+ if(employees.length===0){
+  out.innerHTML="<tr><td colspan='4'>कोई Employee नहीं मिला।</td></tr>";
+  return;
+ }
+
+ out.innerHTML=employees.map(e=>`
+  <tr>
+   <td>${esc(e.name)}</td>
+   <td>${esc(e.email)}</td>
+   <td>${esc(e.mobile)}</td>
+   <td>${esc(e.address)}</td>
+  </tr>
+ `).join("");
 }
  
 function esc(value){
