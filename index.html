@@ -320,6 +320,9 @@ let userRole=null;
 let customers=[];
 let products=[];
 let saleItems=[];
+let editingSaleId=null;
+let editingSaleData=null;
+let userPermissions={};
 
 function showMessage(text,isError=false){
  const el=document.getElementById("message");
@@ -525,10 +528,17 @@ function removeSaleItem(index){
 
 async function saveSale(){
 
- if(userRole!=="owner" && userPermissions.sale_add!==true){
-  showMessage("आपको Sale Bill बनाने की Permission नहीं है।",true);
-  return;
- }
+const requiredPermission=editingSaleId?"sale_edit":"sale_add";
+
+if(userRole!=="owner" && userPermissions[requiredPermission]!==true){
+ showMessage(
+  editingSaleId
+  ? "आपको Sale Bill Edit करने की Permission नहीं है।"
+  : "आपको Sale Bill बनाने की Permission नहीं है।",
+  true
+ );
+ return;
+}
 
  const customerId=document.getElementById("saleCustomer").value;
  const billDate=document.getElementById("saleDate").value;
@@ -559,7 +569,7 @@ if(paidAmount<0 || paidAmount>total){
 
 const {data:ledgerRows,error:ledgerError}=await db
  .from("customer_ledger")
- .select("debit,credit")
+ .select("entry_id,debit,credit")
  .eq("customer_id",customerId);
 
 if(ledgerError){
@@ -567,58 +577,123 @@ if(ledgerError){
  return;
 }
 
-const previousBalance=(ledgerRows||[]).reduce(
- (sum,row)=>sum+Number(row.debit||0)-Number(row.credit||0),0
-);
+const previousBalance=(ledgerRows||[])
+ .filter(row=>!editingSaleId || row.entry_id!==editingSaleId)
+ .reduce(
+  (sum,row)=>sum+Number(row.debit||0)-Number(row.credit||0),0
+ );
 
 const previousIncluded=includePrevious && previousBalance>0;
 
- const {data:sale,error:saleError}=await db
-  .from("sales")
-  .insert({
-   store_id:storeId,
-   customer_id:customerId,
-   bill_date:billDate,
-   current_bill_amount:total,
-paid_amount:paidAmount,
-previous_balance_included:previousIncluded,
-previous_balance_amount:previousIncluded?previousBalance:0,
-   created_by:currentUser.id
-  })
-  .select()
-  .single();
+ let sale=null;
+ let saleError=null;
+
+if(editingSaleId){
+
+  const items=saleItems.map(item=>({
+    product_id:item.product_id,
+    product_name:item.product_name,
+    quantity:item.quantity,
+    unit:item.unit,
+    rate:item.rate,
+    amount:item.amount
+  }));
+
+  const {data:updatedSale,error:updateError}=await db
+    .rpc("update_sale_with_items",{
+      p_sale_id:editingSaleId,
+      p_store_id:storeId,
+      p_customer_id:customerId,
+      p_bill_date:billDate,
+      p_current_bill_amount:total,
+      p_paid_amount:paidAmount,
+      p_previous_balance_included:previousIncluded,
+      p_previous_balance_amount:previousIncluded?previousBalance:0,
+      p_items:items
+    });
+
+  if(updateError){
+    showMessage("Bill Update Error: "+updateError.message,true);
+    return;
+  }
+
+  sale={id:updatedSale,bill_number:editingSaleData.bill_number};
+  saleError=null;
+
+}else{
+
+  const result=await db
+    .from("sales")
+    .insert({
+      store_id:storeId,
+      customer_id:customerId,
+      bill_date:billDate,
+      current_bill_amount:total,
+      paid_amount:paidAmount,
+      previous_balance_included:previousIncluded,
+      previous_balance_amount:previousIncluded?previousBalance:0,
+      created_by:currentUser.id
+    })
+    .select()
+    .single();
+
+  sale=result.data;
+  saleError=result.error;
+}
 
  if(saleError){
   showMessage("Sale Save Error: "+saleError.message,true);
   return;
  }
 
- const items=saleItems.map(item=>({
-  store_id:storeId,
-  sale_id:sale.id,
-  product_id:item.product_id,
-  product_name:item.product_name,
-  quantity:item.quantity,
-  unit:item.unit,
-  rate:item.rate,
-  amount:item.amount
- }));
+if(!editingSaleId){
 
- const {error:itemError}=await db.from("sale_items").insert(items);
+  const items=saleItems.map(item=>({
+    store_id:storeId,
+    sale_id:sale.id,
+    product_id:item.product_id,
+    product_name:item.product_name,
+    quantity:item.quantity,
+    unit:item.unit,
+    rate:item.rate,
+    amount:item.amount
+  }));
 
- if(itemError){
-  showMessage("Bill बना लेकिन Product Save नहीं हुए: "+itemError.message,true);
-  return;
- }
+  const {error:itemError}=await db
+    .from("sale_items")
+    .insert(items);
 
- saleItems=[];
- renderSaleItems();
+  if(itemError){
+    showMessage("Bill Save हुआ लेकिन Product Save नहीं हुए: "+itemError.message,true);
+    return;
+  }
+}
 
- document.getElementById("saleCustomer").value="";
- document.getElementById("saleDate").value=new Date().toISOString().slice(0,10);
+const wasEditing=Boolean(editingSaleId);
+const savedBillNumber=sale.bill_number;
 
- showMessage("Sale Bill सफलतापूर्वक Save हो गया। Bill No: "+sale.bill_number);
- await loadSavedBills();
+saleItems=[];
+renderSaleItems();
+
+editingSaleId=null;
+editingSaleData=null;
+
+document.getElementById("saleCustomer").value="";
+document.getElementById("saleDate").value=new Date().toISOString().slice(0,10);
+document.getElementById("salePaidAmount").value="0";
+document.getElementById("includePreviousBalance").value="no";
+
+document.querySelector(
+ '#sales button[onclick="saveSale()"]'
+).textContent="Sale Bill Save करें";
+
+showMessage(
+ wasEditing
+ ? "Bill सफलतापूर्वक Update हो गया। पुराना Bill No: "+savedBillNumber
+ : "Sale Bill सफलतापूर्वक Save हो गया। Bill No: "+savedBillNumber
+);
+
+await loadSavedBills();
 }
 
 async function loadSavedBills(){
@@ -650,12 +725,72 @@ async function loadSavedBills(){
    <td>${esc(customer?.name||"Customer")}</td>
    <td>₹${Number(s.current_bill_amount||0).toFixed(2)}</td>
    <td>
-    <button onclick="printSavedBill('${s.id}')">Print</button>
+   <button onclick="editSavedBill('${s.id}')">Edit</button>
+   <button onclick="printSavedBill('${s.id}')">Print</button>
    </td>
   </tr>`;
  }).join("");
 }
- 
+
+ async function editSavedBill(saleId){
+
+ if(userRole!=="owner" && userPermissions.sale_edit!==true){
+  showMessage("आपको Sale Bill Edit करने की Permission नहीं है।",true);
+  return;
+ }
+
+ const {data:sale,error}=await db
+  .from("sales")
+  .select("*")
+  .eq("id",saleId)
+  .eq("store_id",storeId)
+  .single();
+
+ if(error || !sale){
+  showMessage("Bill Load Error: "+(error?.message||"Bill नहीं मिला"),true);
+  return;
+ }
+
+ const {data:items,error:itemError}=await db
+  .from("sale_items")
+  .select("*")
+  .eq("sale_id",saleId)
+  .eq("store_id",storeId);
+
+ if(itemError){
+  showMessage("Bill Items Load Error: "+itemError.message,true);
+  return;
+ }
+
+ editingSaleId=saleId;
+ editingSaleData=sale;
+
+ document.getElementById("saleDate").value=sale.bill_date;
+ document.getElementById("saleCustomer").value=sale.customer_id;
+ document.getElementById("salePaidAmount").value=Number(sale.paid_amount||0);
+ document.getElementById("includePreviousBalance").value=
+  sale.previous_balance_included?"yes":"no";
+
+ saleItems=(items||[]).map(item=>({
+  product_id:item.product_id,
+  product_name:item.product_name,
+  quantity:Number(item.quantity),
+  unit:item.unit,
+  rate:Number(item.rate),
+  amount:Number(item.amount)
+ }));
+
+ renderSaleItems();
+
+ const saveButton=document.querySelector(
+  '#sales button[onclick="saveSale()"]'
+ );
+
+ saveButton.textContent="Update Sale Bill";
+
+ showMessage("Bill "+sale.bill_number+" Edit करने के लिए खुल गया है।");
+ document.getElementById("saleDate").scrollIntoView({behavior:"smooth"});
+}
 
 async function printSavedBill(saleId){
 
