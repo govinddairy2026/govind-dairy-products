@@ -177,6 +177,8 @@ footer{text-align:center;color:#77847a;padding:25px}
   <input id="empName" type="text" placeholder="कर्मचारी का नाम">
   <label>Employee Address</label>
 <textarea id="empAddress" placeholder="कर्मचारी का पूरा पता"></textarea>
+  <label>Employee Mobile Number</label>
+<input id="empMobile" type="tel" placeholder="कर्मचारी का मोबाइल नंबर">
 
   <label>Employee Email</label>
   <input id="empEmail" type="email" placeholder="कर्मचारी का Email">
@@ -434,6 +436,7 @@ async function addProduct(){
  async function addEmployee(){
  const name=document.getElementById("empName").value.trim();
  const address=document.getElementById("empAddress").value.trim();
+ const mobile=document.getElementById("empMobile").value.trim();
  const email=document.getElementById("empEmail").value.trim();
  const password=document.getElementById("empPassword").value;
  const out=document.getElementById("employeeMessage");
@@ -464,6 +467,7 @@ async function addProduct(){
    store_id:storeId,
    name:name,
    address:address,
+   mobile:mobile,
    email:email,
    password:password
 }
