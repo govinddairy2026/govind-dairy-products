@@ -201,6 +201,7 @@ footer{text-align:center;color:#77847a;padding:25px}
      <th>Email</th>
      <th>मोबाइल</th>
      <th>पता</th>
+     <th>Action</th>
     </tr>
    </thead>
    <tbody id="employeeRows"></tbody>
@@ -515,26 +516,26 @@ async function addProduct(){
  async function loadEmployees(){
 
  const out=document.getElementById("employeeRows");
- out.innerHTML="<tr><td colspan='4'>Loading...</td></tr>";
+ out.innerHTML="<tr><td colspan='5'>Loading...</td></tr>";
 
  const {data,error}=await db.functions.invoke("list-employees",{
   body:{store_id:storeId}
  });
 
  if(error){
-  out.innerHTML="<tr><td colspan='4'>Error: "+esc(error.message)+"</td></tr>";
+  out.innerHTML="<tr><td colspan='5'>Error: "+esc(error.message)+"</td></tr>";
   return;
  }
 
  if(data?.error){
-  out.innerHTML="<tr><td colspan='4'>"+esc(data.error)+"</td></tr>";
+  out.innerHTML="<tr><td colspan='5'>"+esc(data.error)+"</td></tr>";
   return;
  }
 
  const employees=data.employees||[];
 
  if(employees.length===0){
-  out.innerHTML="<tr><td colspan='4'>कोई Employee नहीं मिला।</td></tr>";
+  out.innerHTML="<tr><td colspan='5'>कोई Employee नहीं मिला।</td></tr>";
   return;
  }
 
@@ -544,8 +545,94 @@ async function addProduct(){
    <td>${esc(e.email)}</td>
    <td>${esc(e.mobile)}</td>
    <td>${esc(e.address)}</td>
+   <td>
+ <button onclick="editEmployee('${e.user_id}')">Edit</button>
+ <button onclick="deleteEmployee('${e.user_id}')" style="background:#d96b6b">Delete</button>
+</td>
   </tr>
  `).join("");
+}
+
+ async function editEmployee(userId){
+
+ const {data,error}=await db.functions.invoke("list-employees",{
+  body:{store_id:storeId}
+ });
+
+ if(error){
+  alert("Employee Load Error: "+error.message);
+  return;
+ }
+
+ const employee=(data.employees||[]).find(e=>e.user_id===userId);
+
+ if(!employee){
+  alert("Employee नहीं मिला।");
+  return;
+ }
+
+ const name=prompt("Employee Name:",employee.name);
+ if(name===null)return;
+
+ const email=prompt("Employee Email:",employee.email);
+ if(email===null)return;
+
+ const mobile=prompt("Mobile Number:",employee.mobile||"");
+ if(mobile===null)return;
+
+ const address=prompt("Address:",employee.address||"");
+ if(address===null)return;
+
+ const result=await db.functions.invoke("manage-employee",{
+  body:{
+   action:"update",
+   store_id:storeId,
+   user_id:userId,
+   name:name,
+   email:email,
+   mobile:mobile,
+   address:address
+  }
+ });
+
+ if(result.error){
+  alert("Edit Error: "+result.error.message);
+  return;
+ }
+
+ if(result.data?.error){
+  alert("Edit Error: "+result.data.error);
+  return;
+ }
+
+ alert("Employee सफलतापूर्वक Update हो गया।");
+ await loadEmployees();
+}
+
+async function deleteEmployee(userId){
+
+ if(!confirm("क्या आप इस Employee को Store से हटाना चाहते हैं?"))return;
+
+ const {data,error}=await db.functions.invoke("manage-employee",{
+  body:{
+   action:"delete",
+   store_id:storeId,
+   user_id:userId
+  }
+ });
+
+ if(error){
+  alert("Delete Error: "+error.message);
+  return;
+ }
+
+ if(data?.error){
+  alert("Delete Error: "+data.error);
+  return;
+ }
+
+ alert("Employee Store से हटा दिया गया।");
+ await loadEmployees();
 }
  
 function esc(value){
