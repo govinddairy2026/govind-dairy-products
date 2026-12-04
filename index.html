@@ -202,6 +202,7 @@ footer{text-align:center;color:#77847a;padding:25px}
      <th>मोबाइल</th>
      <th>पता</th>
      <th>Action</th>
+     <th>Permission</th>
     </tr>
    </thead>
    <tbody id="employeeRows"></tbody>
@@ -548,6 +549,7 @@ async function addProduct(){
    <td>
  <button onclick="editEmployee('${e.user_id}')">Edit</button>
  <button onclick="deleteEmployee('${e.user_id}')" style="background:#d96b6b">Delete</button>
+ <button onclick="editEmployeePermissions('${e.user_id}')">Permission</button>
 </td>
   </tr>
  `).join("");
@@ -633,6 +635,110 @@ async function deleteEmployee(userId){
 
  alert("Employee Store से हटा दिया गया।");
  await loadEmployees();
+}
+
+ async function editEmployeePermissions(userId) {
+  const { data, error } = await db.functions.invoke("list-employees", {
+    body: { store_id: storeId }
+  });
+
+  if (error || data?.error) {
+    alert("Employee की जानकारी नहीं मिल पाई।");
+    return;
+  }
+
+  const employee = (data.employees || []).find(
+    e => e.user_id === userId
+  );
+
+  if (!employee) {
+    alert("Employee नहीं मिला।");
+    return;
+  }
+
+  const permissions = employee.permissions || {};
+
+  const permissionList = [
+    ["customer_add", "Customer जोड़ना"],
+    ["customer_edit", "Customer Edit करना"],
+    ["customer_delete", "Customer Delete करना"],
+    ["product_add", "Product जोड़ना"],
+    ["product_edit", "Product Edit करना"],
+    ["product_delete", "Product Delete करना"],
+    ["sale_add", "Sale Entry करना"],
+    ["sale_edit", "Sale Edit करना"],
+    ["sale_delete", "Sale Delete करना"],
+    ["payment_add", "Payment Entry करना"],
+    ["payment_edit", "Payment Edit करना"],
+    ["payment_delete", "Payment Delete करना"],
+    ["ledger_view", "Customer Ledger देखना"],
+    ["reports_view", "Reports देखना"]
+  ];
+
+  document.getElementById("permissionModal")?.remove();
+
+  const modal = document.createElement("div");
+  modal.id = "permissionModal";
+  modal.style.cssText = `
+    position:fixed;inset:0;background:#0009;z-index:9999;
+    display:flex;align-items:center;justify-content:center;
+    padding:15px;overflow:auto;
+  `;
+
+  modal.innerHTML = `
+    <div style="background:white;width:100%;max-width:500px;
+      max-height:90vh;overflow:auto;border-radius:12px;padding:20px;">
+      <h3>Employee Permission</h3>
+      <p><b>${esc(employee.name)}</b></p>
+
+      <div style="display:grid;gap:12px;">
+        ${permissionList.map(([key, label]) => `
+          <label style="display:flex;align-items:center;gap:10px;">
+            <input type="checkbox" data-permission="${key}"
+              ${permissions[key] === true ? "checked" : ""}
+              style="width:18px;height:18px;">
+            ${label}
+          </label>
+        `).join("")}
+      </div>
+
+      <div style="display:flex;gap:10px;margin-top:20px;">
+        <button id="savePermissionBtn">Save Permission</button>
+        <button id="closePermissionBtn" style="background:#777;">Close</button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(modal);
+
+  modal.querySelector("#closePermissionBtn").onclick = () => {
+    modal.remove();
+  };
+
+  modal.querySelector("#savePermissionBtn").onclick = async () => {
+    const newPermissions = {};
+
+    modal.querySelectorAll("[data-permission]").forEach(input => {
+      newPermissions[input.dataset.permission] = input.checked;
+    });
+
+    const { data, error } = await db.functions.invoke("manage-employee", {
+      body: {
+        action: "permissions",
+        store_id: storeId,
+        user_id: userId,
+        permissions: newPermissions
+      }
+    });
+
+    if (error || data?.error) {
+      alert("Permission Save नहीं हुई: " + (data?.error || error?.message));
+      return;
+    }
+
+    alert("Employee Permission सफलतापूर्वक Save हो गई।");
+    modal.remove();
+  };
 }
  
 function esc(value){
