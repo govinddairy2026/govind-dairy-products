@@ -295,9 +295,75 @@ footer{text-align:center;color:#77847a;padding:25px}
  <div class="notice">Customer Ledger, Running Balance और Date Filters अगले चरण में जोड़े जाएंगे।</div>
 </section>
 
+
 <section id="reports" class="page hidden">
- <h2>Reports</h2>
- <div class="notice">Reports और PDF/Excel सुविधा अगले चरण में जोड़ी जाएगी।</div>
+ <h2>Business Reports</h2>
+
+ <div class="card">
+  <h3>रिपोर्ट की तारीख चुनें</h3>
+
+  <label>रिपोर्ट का प्रकार</label>
+  <select id="reportType">
+   <option value="daily">Daily Report</option>
+   <option value="monthly">Monthly Report</option>
+   <option value="custom">Custom Date Report</option>
+  </select>
+
+  <label>किस तारीख से</label>
+  <input type="date" id="reportFrom">
+
+  <label>किस तारीख तक</label>
+  <input type="date" id="reportTo">
+
+  <button onclick="loadBusinessReport()">रिपोर्ट देखें</button>
+ </div>
+
+ <div class="card">
+  <h3>रिपोर्ट का सारांश</h3>
+
+  <div class="grid">
+   <div class="stat-card">
+    <div>Total Sale</div>
+    <h2 id="reportTotalSale">₹0.00</h2>
+   </div>
+
+   <div class="stat-card">
+    <div>Total Payment</div>
+    <h2 id="reportTotalPayment">₹0.00</h2>
+   </div>
+
+   <div class="stat-card">
+    <div>Total Bills</div>
+    <h2 id="reportTotalBills">0</h2>
+   </div>
+
+   <div class="stat-card">
+    <div>Total Receipts</div>
+    <h2 id="reportTotalReceipts">0</h2>
+   </div>
+  </div>
+ </div>
+
+ <div class="card">
+  <h3>Customer-wise Report</h3>
+  <div class="table-wrap">
+   <table>
+    <thead>
+     <tr>
+      <th>Customer</th>
+      <th>Total Sale</th>
+      <th>Total Payment</th>
+      <th>Balance</th>
+     </tr>
+    </thead>
+    <tbody id="reportCustomerRows">
+     <tr><td colspan="4">रिपोर्ट देखने के लिए तारीख चुनें।</td></tr>
+    </tbody>
+   </table>
+  </div>
+ </div>
+
+ <div id="reportMessage"></div>
 </section>
 
 <section id="employees" class="page hidden">
@@ -1382,6 +1448,111 @@ async function loadSavedPaymentReceipts(){
    </td>
   </tr>`;
  }).join("");
+}
+
+
+async function loadBusinessReport(){
+
+ const message=document.getElementById("reportMessage");
+ const type=document.getElementById("reportType").value;
+
+ let from=document.getElementById("reportFrom").value;
+ let to=document.getElementById("reportTo").value;
+
+ if(!from){
+  message.textContent="कृपया तारीख चुनें।";
+  return;
+ }
+
+ if(type==="daily"){
+  to=from;
+ }
+
+ if(type==="monthly"){
+  const d=new Date(from+"T00:00:00");
+  from=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-01";
+  to=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(new Date(d.getFullYear(),d.getMonth()+1,0).getDate()).padStart(2,"0");
+ }
+
+ if(!to){
+  message.textContent="कृपया अंतिम तारीख चुनें।";
+  return;
+ }
+
+ if(from>to){
+  message.textContent="तारीख का क्रम सही चुनें।";
+  return;
+ }
+
+ message.textContent="रिपोर्ट लोड हो रही है...";
+
+ const {data:sales,error:saleError}=await db
+  .from("sales")
+  .select("customer_id,current_bill_amount,bill_date")
+  .eq("store_id",storeId)
+  .gte("bill_date",from)
+  .lte("bill_date",to);
+
+ if(saleError){
+  message.textContent="Sales Error: "+saleError.message;
+  return;
+ }
+
+ const {data:payments,error:paymentError}=await db
+  .from("payment_receipts")
+  .select("customer_id,amount,payment_date")
+  .eq("store_id",storeId)
+  .gte("payment_date",from)
+  .lte("payment_date",to);
+
+ if(paymentError){
+  message.textContent="Payment Error: "+paymentError.message;
+  return;
+ }
+
+ const totalSale=(sales||[]).reduce(
+  (sum,r)=>sum+Number(r.current_bill_amount||0),0
+ );
+
+ const totalPayment=(payments||[]).reduce(
+  (sum,r)=>sum+Number(r.amount||0),0
+ );
+
+ document.getElementById("reportTotalSale").textContent="₹"+totalSale.toFixed(2);
+ document.getElementById("reportTotalPayment").textContent="₹"+totalPayment.toFixed(2);
+ document.getElementById("reportTotalBills").textContent=(sales||[]).length;
+ document.getElementById("reportTotalReceipts").textContent=(payments||[]).length;
+
+ const summary={};
+
+ (sales||[]).forEach(r=>{
+  if(!summary[r.customer_id]){
+   summary[r.customer_id]={sale:0,payment:0};
+  }
+  summary[r.customer_id].sale+=Number(r.current_bill_amount||0);
+ });
+
+ (payments||[]).forEach(r=>{
+  if(!summary[r.customer_id]){
+   summary[r.customer_id]={sale:0,payment:0};
+  }
+  summary[r.customer_id].payment+=Number(r.amount||0);
+ });
+
+ const rows=Object.entries(summary).map(([id,v])=>{
+  const customer=customers.find(c=>c.id===id);
+  return `<tr>
+   <td>${esc(customer?.name||"Customer")}</td>
+   <td>₹${v.sale.toFixed(2)}</td>
+   <td>₹${v.payment.toFixed(2)}</td>
+   <td>₹${(v.sale-v.payment).toFixed(2)}</td>
+  </tr>`;
+ });
+
+ document.getElementById("reportCustomerRows").innerHTML=
+  rows.length?rows.join(""):"<tr><td colspan='4'>इस अवधि में कोई रिकॉर्ड नहीं मिला।</td></tr>";
+
+ message.textContent="रिपोर्ट सफलतापूर्वक लोड हो गई।";
 }
  
 async function loadCustomers(){
