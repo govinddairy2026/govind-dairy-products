@@ -804,7 +804,6 @@ function removeSaleItem(index){
  renderSaleItems();
 }
 
-
 async function saveSale(){
 
 const requiredPermission=editingSaleId?"sale_edit":"sale_add";
@@ -1289,7 +1288,6 @@ async function printSavedBill(saleId){
  w.document.close();
 }
 
-
 async function printPaymentReceipt(receiptId){
 
  const w=window.open("","_blank");
@@ -1518,7 +1516,6 @@ async function loadSavedPaymentReceipts(){
  }).join("");
 }
 
-
 function changeReportDateFields(){
 
  const type=document.getElementById("reportType").value;
@@ -1658,7 +1655,6 @@ async function loadBusinessReport(){
 
  message.textContent="रिपोर्ट सफलतापूर्वक लोड हो गई।";
 }
-
 
 function exportReportExcel(){
 
