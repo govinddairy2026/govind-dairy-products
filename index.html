@@ -581,18 +581,25 @@ th{background:#078447;color:white}
  <h2>Shop Settings</h2>
 
  <div class="card">
-  <label>Shop Name</label>
+  <h3>दुकान और मालिक की जानकारी</h3>
+  <p style="color:#66756e;margin-top:-5px">यह जानकारी यहाँ से कभी भी बदलकर दोबारा Save कर सकते हैं।</p>
+
+  <label>Owner Name / मालिक का नाम</label>
+  <input type="text" id="ownerName" placeholder="मालिक का पूरा नाम">
+
+  <label>Shop Name / दुकान का नाम</label>
   <input type="text" id="shopName" placeholder="दुकान का नाम">
 
-  <label>Shop Address</label>
-  <textarea id="shopAddress" placeholder="दुकान का पूरा पता"></textarea>
+  <label>Shop Address / दुकान का पूरा पता</label>
+  <textarea id="shopAddress" placeholder="मकान/दुकान नंबर, मोहल्ला, शहर, जिला, पिन कोड"></textarea>
 
-  <label>Mobile Number</label>
-  <input type="tel" id="shopMobile" placeholder="मोबाइल नंबर">
+  <label>Mobile Number / मोबाइल नंबर</label>
+  <input type="tel" id="shopMobile" inputmode="tel" maxlength="15" placeholder="मोबाइल नंबर">
 
   <button type="button" onclick="saveShopSettings()">
-   Save / Update
+   💾 Save / Update जानकारी
   </button>
+  <div id="shopSettingsMessage" style="margin-top:12px;font-weight:700"></div>
  </div>
 </section>
 </main>
@@ -2806,6 +2813,22 @@ db.auth.getSession().then(async({data,error})=>{
   await loadApp();
  }
 });
+function applyShopProfile({ownerName,shopName,address,mobile}={}){
+  const owner=(ownerName||localStorage.getItem("gdp_owner_name")||"Owner").trim();
+  const shop=(shopName||"GOVIND DAIRY PRODUCTS").trim();
+  const ownerEl=document.getElementById("userDisplayName");
+  const titleEl=document.querySelector(".brand-copy h2");
+  const loginTitle=document.querySelector("#loginPage .login-title");
+  const loginAddress=document.getElementById("loginShopAddress");
+  if(ownerEl) ownerEl.textContent=owner;
+  if(titleEl) titleEl.textContent=shop;
+  if(loginTitle) loginTitle.textContent=shop;
+  if(loginAddress){
+    const details=[address,mobile ? "मोबाइल: "+mobile : ""].filter(Boolean);
+    loginAddress.textContent=details.join(" | ")||"दुकान का पता";
+  }
+}
+
 async function loadShopSettings(){
   if(!storeId) return;
 
@@ -2825,6 +2848,14 @@ async function loadShopSettings(){
     document.getElementById("shopAddress").value=data.address||"";
     document.getElementById("shopMobile").value=data.mobile||"";
   }
+  const ownerName=localStorage.getItem("gdp_owner_name")||"";
+  document.getElementById("ownerName").value=ownerName;
+  applyShopProfile({
+    ownerName,
+    shopName:data?.name||"",
+    address:data?.address||"",
+    mobile:data?.mobile||""
+  });
 }
 
 async function saveShopSettings(){
@@ -2833,12 +2864,18 @@ async function saveShopSettings(){
     return;
   }
 
+  const ownerName=document.getElementById("ownerName").value.trim();
   const name=document.getElementById("shopName").value.trim();
   const address=document.getElementById("shopAddress").value.trim();
   const mobile=document.getElementById("shopMobile").value.trim();
+  const msg=document.getElementById("shopSettingsMessage");
 
+  if(!ownerName){
+    if(msg){msg.style.color="#bd3333";msg.textContent="कृपया मालिक का नाम भरें।";}
+    return;
+  }
   if(!name){
-    alert("कृपया दुकान का नाम भरें।");
+    if(msg){msg.style.color="#bd3333";msg.textContent="कृपया दुकान का नाम भरें।";}
     return;
   }
 
@@ -2848,18 +2885,21 @@ async function saveShopSettings(){
     .eq("id",storeId);
 
   if(error){
-    alert("Update नहीं हुआ: "+error.message);
+    if(msg){msg.style.color="#bd3333";msg.textContent="Update नहीं हुआ: "+error.message;}
+    else alert("Update नहीं हुआ: "+error.message);
     return;
   }
 
+  localStorage.setItem("gdp_owner_name",ownerName);
   localStorage.setItem("gdp_shop_address",address);
-  document.getElementById("loginShopAddress").textContent=address||"दुकान का पता";
-  alert("Shop Settings सफलतापूर्वक Update हो गई।");
+  applyShopProfile({ownerName,shopName:name,address,mobile});
+  if(msg){msg.style.color="#16803b";msg.textContent="जानकारी सफलतापूर्वक Save / Update हो गई।";}
+  else alert("Shop Settings सफलतापूर्वक Update हो गई।");
 }
 document.addEventListener("DOMContentLoaded",()=>{
-  const address=localStorage.getItem("gdp_shop_address")||"दुकान का पता";
-  const el=document.getElementById("loginShopAddress");
-  if(el) el.textContent=address;
+  const address=localStorage.getItem("gdp_shop_address")||"";
+  const ownerName=localStorage.getItem("gdp_owner_name")||"Owner";
+  applyShopProfile({ownerName,address});
 }); 
 </script>
 </body>
