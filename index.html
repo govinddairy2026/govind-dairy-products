@@ -507,12 +507,13 @@ async function savePaymentReceipt(){
    store_id:storeId,
    customer_id:customerId,
    payment_date:paymentDate,
+   payment_time:new Date().toTimeString().slice(0,8),
    amount:amount,
    payment_mode:paymentMode,
    notes:notes||null,
    created_by:user.id
   })
-  .select("receipt_number")
+  .select("id,receipt_number")
   .single();
 
  if(error){
@@ -522,6 +523,7 @@ async function savePaymentReceipt(){
  }
 
  message.textContent="Payment सफलतापूर्वक सेव हुआ। Receipt No: "+data.receipt_number;
+ await printPaymentReceipt(data.id);
  message.style.color="#267849";
 
  document.getElementById("paymentAmount").value="";
@@ -1122,6 +1124,196 @@ async function printSavedBill(saleId){
    </div>
 
    <div class="thanks">Thank You! Visit Again.</div>
+
+   <script>
+    window.onload=function(){window.print();}
+   <\/script>
+  </body>
+  </html>
+ `);
+
+ w.document.close();
+}
+
+
+async function printPaymentReceipt(receiptId){
+
+ const w=window.open("","_blank");
+
+ if(!w){
+  showMessage("Receipt Print के लिए Browser में Pop-up Allow करें।",true);
+  return;
+ }
+
+ const {data:receipt,error}=await db
+  .from("payment_receipts")
+  .select("*")
+  .eq("id",receiptId)
+  .eq("store_id",storeId)
+  .single();
+
+ if(error || !receipt){
+  w.close();
+  showMessage("Payment Receipt नहीं मिली: "+(error?.message||""),true);
+  return;
+ }
+
+ const customer=customers.find(c=>c.id===receipt.customer_id);
+
+ const {data:ledgerRow,error:ledgerError}=await db
+  .from("customer_ledger")
+  .select("running_balance")
+  .eq("customer_id",receipt.customer_id)
+  .eq("store_id",storeId)
+  .eq("entry_id",receipt.id)
+  .single();
+
+ if(ledgerError || !ledgerRow){
+  w.close();
+  showMessage("Balance Load Error: "+(ledgerError?.message||"Balance नहीं मिला"),true);
+  return;
+ }
+
+ const amount=Number(receipt.amount||0);
+ const newBalance=Number(ledgerRow.running_balance||0);
+ const previousBalance=newBalance+amount;
+
+ const paymentDate=receipt.payment_date
+  ? new Date(receipt.payment_date+"T00:00:00").toLocaleDateString("en-IN")
+  : "";
+
+ const paymentTime=receipt.payment_time
+  || (receipt.created_at
+      ? new Date(receipt.created_at).toLocaleTimeString("en-IN")
+      : "उपलब्ध नहीं");
+
+ w.document.write(`
+  <!DOCTYPE html>
+  <html lang="hi">
+  <head>
+   <meta charset="UTF-8">
+   <title>Payment Receipt - ${esc(receipt.receipt_number)}</title>
+   <style>
+    *{box-sizing:border-box}
+    body{
+     font-family:Arial,sans-serif;
+     color:#222;
+     margin:25px;
+     font-size:14px;
+    }
+    .center{text-align:center}
+    .shop-name{
+     font-size:25px;
+     font-weight:bold;
+     color:#267849;
+    }
+    .receipt-title{
+     font-size:20px;
+     font-weight:bold;
+     margin-top:12px;
+    }
+    .details{
+     margin-top:30px;
+     line-height:2;
+    }
+    .row{
+     display:flex;
+     justify-content:space-between;
+     gap:15px;
+     padding:11px 5px;
+     border-bottom:1px solid #ddd;
+    }
+    .amount{
+     font-size:20px;
+     font-weight:bold;
+     color:#267849;
+    }
+    .balance{
+     font-weight:bold;
+     font-size:17px;
+    }
+    .signatures{
+     display:flex;
+     justify-content:space-between;
+     margin-top:90px;
+    }
+    .signatures div{
+     width:40%;
+     border-top:1px solid #555;
+     text-align:center;
+     padding-top:9px;
+    }
+    .thanks{
+     text-align:center;
+     margin-top:40px;
+     font-weight:bold;
+    }
+    @media print{
+     body{margin:12mm}
+     @page{size:A4;margin:10mm}
+    }
+   </style>
+  </head>
+  <body>
+
+   <div class="center">
+    <div class="shop-name">GOVIND DAIRY PRODUCTS</div>
+    <div class="receipt-title">PAYMENT RECEIPT</div>
+   </div>
+
+   <hr>
+
+   <div class="details">
+    <div class="row">
+     <span>Receipt Number</span>
+     <b>${esc(receipt.receipt_number)}</b>
+    </div>
+    <div class="row">
+     <span>Payment Date</span>
+     <b>${esc(paymentDate)}</b>
+    </div>
+    <div class="row">
+     <span>Payment Time</span>
+     <b>${esc(paymentTime)}</b>
+    </div>
+    <div class="row">
+     <span>Customer Name</span>
+     <b>${esc(customer?.name||"")}</b>
+    </div>
+    <div class="row">
+     <span>Customer Mobile</span>
+     <b>${esc(customer?.mobile||"")}</b>
+    </div>
+    <div class="row">
+     <span>Payment Mode</span>
+     <b>${esc(receipt.payment_mode||"")}</b>
+    </div>
+    <div class="row">
+     <span>Previous Balance</span>
+     <b>₹${previousBalance.toFixed(2)}</b>
+    </div>
+    <div class="row">
+     <span>Received Amount</span>
+     <b class="amount">₹${amount.toFixed(2)}</b>
+    </div>
+    <div class="row">
+     <span>New Balance After Payment</span>
+     <b class="balance">₹${newBalance.toFixed(2)}</b>
+    </div>
+    ${receipt.notes ? `
+     <div class="row">
+      <span>विवरण</span>
+      <b>${esc(receipt.notes)}</b>
+     </div>
+    ` : ""}
+   </div>
+
+   <div class="signatures">
+    <div>Customer Signature</div>
+    <div>Authorized Signature / Shop Stamp</div>
+   </div>
+
+   <div class="thanks">Thank You!</div>
 
    <script>
     window.onload=function(){window.print();}
