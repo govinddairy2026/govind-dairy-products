@@ -161,76 +161,229 @@ footer{text-align:center;color:#77847a;padding:25px}
  </div>
 </section>
 
+
 <section id="sales" class="page hidden">
- <h2>Sale Entry</h2>
 
- <div class="card">
-  <h3>नया Sale Bill</h3>
+<style>
+.sale-header{
+ background:linear-gradient(135deg,#277a49,#4f9b68);
+ color:white;padding:20px;border-radius:14px;
+ margin-bottom:18px;
+}
+.sale-header h2{margin:0;font-size:24px}
+.sale-header p{margin:6px 0 0;opacity:.9}
 
-  <label>Sale Date</label>
-  <input type="date" id="saleDate">
+.sale-layout{
+ display:grid;
+ grid-template-columns:1fr 1fr;
+ gap:15px;
+}
 
-  <label>Customer चुनें</label>
-  <select id="saleCustomer">
-   <option value="">Customer चुनें</option>
-  </select>
+.sale-card{
+ background:white;border:1px solid #e5e7eb;
+ border-radius:13px;padding:18px;
+ margin-bottom:16px;
+ box-shadow:0 2px 8px rgba(0,0,0,.04);
+}
 
-  <label>Product चुनें</label>
-  <select id="saleProduct">
-   <option value="">Product चुनें</option>
-  </select>
+.sale-card h3{
+ color:#277a49;margin:0 0 16px;
+ font-size:18px;
+}
 
-  <label>Quantity</label>
-<div style="display:flex;gap:8px;">
- <input type="number" id="saleQty" step="0.01" min="0" placeholder="Quantity">
- <select id="saleUnit" style="max-width:120px;">
-  <option value="Litre">Litre</option>
-  <option value="Kg">Kg</option>
-  <option value="Pc">Pc</option>
- </select>
+.sale-grid{
+ display:grid;
+ grid-template-columns:1fr 1fr;
+ gap:12px;
+}
+
+.sale-field label{
+ display:block;font-weight:600;
+ margin-bottom:6px;color:#444;
+}
+
+.sale-field input,.sale-field select{
+ width:100%;padding:12px;
+ border:1px solid #d5d9dc;
+ border-radius:8px;
+ font-size:15px;
+ background:white;
+}
+
+.sale-add-btn{
+ width:100%;padding:13px;
+ background:#277a49;color:white;
+ border:0;border-radius:9px;
+ font-size:16px;font-weight:bold;
+ margin-top:17px;cursor:pointer;
+}
+
+.sale-add-btn:hover{background:#1d633a}
+
+.sale-table-wrap{overflow-x:auto}
+
+.sale-table{
+ width:100%;border-collapse:collapse;
+ min-width:560px;
+}
+
+.sale-table th{
+ background:#277a49;color:white;
+ padding:12px;text-align:left;
+}
+
+.sale-table td{
+ padding:12px;border-bottom:1px solid #eee;
+}
+
+.sale-total-box{
+ background:#fff7e9;border:1px solid #f2d6a8;
+ border-radius:10px;padding:16px;
+ margin-top:16px;
+ display:flex;justify-content:space-between;
+ align-items:center;
+}
+
+.sale-total-box strong{
+ color:#277a49;font-size:23px;
+}
+
+.sale-save-btn{
+ width:100%;padding:14px;
+ background:#277a49;color:white;
+ border:0;border-radius:9px;
+ font-size:17px;font-weight:bold;
+ margin-top:16px;cursor:pointer;
+}
+
+.sale-history{margin-top:20px}
+
+@media(max-width:650px){
+ .sale-layout{grid-template-columns:1fr}
+ .sale-grid{grid-template-columns:1fr 1fr}
+ .sale-header h2{font-size:21px}
+}
+</style>
+
+<div class="sale-header">
+ <h2>GOVIND DAIRY PRODUCTS</h2>
+ <p>SALE ENTRY • बिक्री बिल बनाएं</p>
 </div>
 
-  <label>Rate (₹)</label>
-  <input type="number" id="saleRate" step="0.01" min="0" placeholder="Rate खुद भरें">
+<div class="sale-layout">
 
-  <button type="button" onclick="addSaleItem()">बिल में Product जोड़ें</button>
- </div>
+ <div class="sale-card">
+  <h3>Customer & Bill Details</h3>
 
- <div class="card">
-  <h3>Bill Items</h3>
-  <div class="table-wrap">
-   <table>
-    <thead>
-     <tr>
-      <th>Product</th>
-      <th>Quantity</th>
-      <th>Rate</th>
-      <th>Amount</th>
-      <th>Action</th>
-     </tr>
-    </thead>
-    <tbody id="saleItemRows"></tbody>
-   </table>
+  <div class="sale-field">
+   <label>Customer चुनें</label>
+   <select id="saleCustomer">
+    <option value="">Customer चुनें</option>
+   </select>
   </div>
 
- <h3>Total: ₹<span id="saleTotal">0.00</span></h3>
-
-<label>Paid Amount (₹)</label>
-<input type="number" id="salePaidAmount" step="0.01" min="0" value="0"
- placeholder="ग्राहक ने कितना भुगतान किया">
-
-<label>क्या Previous Balance इस बिल में जोड़ना है?</label>
-<select id="includePreviousBalance">
- <option value="no">नहीं</option>
- <option value="yes">हाँ</option>
-</select>
-
-<button type="button" onclick="saveSale()">Sale Bill Save करें</button>
+  <div class="sale-field" style="margin-top:14px">
+   <label>Sale Date</label>
+   <input type="date" id="saleDate">
+  </div>
  </div>
- <div class="card">
+
+ <div class="sale-card">
+  <h3>Product Details</h3>
+
+  <div class="sale-field">
+   <label>Product चुनें</label>
+   <select id="saleProduct">
+    <option value="">Product चुनें</option>
+   </select>
+  </div>
+
+  <div class="sale-grid" style="margin-top:14px">
+
+   <div class="sale-field">
+    <label>Quantity</label>
+    <input type="number" id="saleQty"
+     step="0.01" min="0" placeholder="Quantity">
+   </div>
+
+   <div class="sale-field">
+    <label>Unit</label>
+    <select id="saleUnit">
+     <option value="Litre">Litre</option>
+     <option value="Kg">Kg</option>
+     <option value="Pc">Pc</option>
+    </select>
+   </div>
+
+   <div class="sale-field" style="grid-column:1/-1">
+    <label>Rate (₹)</label>
+    <input type="number" id="saleRate"
+     step="0.01" min="0" placeholder="Rate भरें">
+   </div>
+
+  </div>
+
+  <button type="button" class="sale-add-btn"
+   onclick="addSaleItem()">
+   + Add Product
+  </button>
+ </div>
+
+</div>
+
+<div class="sale-card">
+ <h3>Bill Products</h3>
+
+ <div class="sale-table-wrap">
+  <table class="sale-table">
+   <thead>
+    <tr>
+     <th>Product</th>
+     <th>Quantity</th>
+     <th>Rate</th>
+     <th>Amount</th>
+     <th>Action</th>
+    </tr>
+   </thead>
+   <tbody id="saleItemRows"></tbody>
+  </table>
+ </div>
+
+ <div class="sale-total-box">
+  <b>Grand Total</b>
+  <strong>₹<span id="saleTotal">0.00</span></strong>
+ </div>
+</div>
+
+<div class="sale-card">
+ <h3>Payment Details</h3>
+
+ <div class="sale-field">
+  <label>Received Amount (₹)</label>
+  <input type="number" id="salePaidAmount"
+   step="0.01" min="0" value="0"
+   placeholder="ग्राहक ने कितना भुगतान किया">
+ </div>
+
+ <div class="sale-field" style="margin-top:14px">
+  <label>Previous Balance इस बिल में जोड़ना है?</label>
+  <select id="includePreviousBalance">
+   <option value="no">नहीं</option>
+   <option value="yes">हाँ</option>
+  </select>
+ </div>
+
+ <button type="button" class="sale-save-btn"
+  onclick="saveSale()">
+  Save Sale Bill
+ </button>
+</div>
+
+<div class="sale-card sale-history">
  <h3>Saved Bills</h3>
- <div class="table-wrap">
-  <table>
+
+ <div class="sale-table-wrap">
+  <table class="sale-table">
    <thead>
     <tr>
      <th>Bill Number</th>
@@ -244,6 +397,7 @@ footer{text-align:center;color:#77847a;padding:25px}
   </table>
  </div>
 </div>
+
 </section>
 
 <section id="payments" class="page hidden">
