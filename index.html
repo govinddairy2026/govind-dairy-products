@@ -133,8 +133,16 @@ footer{text-align:center;color:#77847a;padding:25px}
  <div class="card">
   <h3>नया Product जोड़ें</h3>
   <label>Product Name</label>
-  <input id="pName" placeholder="Product का नाम">
-  <button onclick="addProduct()">Product Save करें</button>
+<input id="pName" placeholder="Product का नाम">
+
+<label>Unit</label>
+<select id="pUnit">
+  <option value="Litre">Litre</option>
+  <option value="Kg" selected>Kg</option>
+  <option value="Pc">Pc</option>
+</select>
+
+<button onclick="addProduct()">Product Save करें</button>
  </div>
  <div class="card">
   <h3>Product List</h3>
@@ -733,7 +741,22 @@ async function loadSaleOptions(){
 
  document.getElementById("saleDate").value=
   new Date().toISOString().slice(0,10);
+
+ document.getElementById("saleUnit").value="Kg";
 }
+
+
+// Product चुनते ही Unit अपने आप भर जाएगी
+document.getElementById("saleProduct").addEventListener("change",function(){
+
+ const product=products.find(p=>p.id===this.value);
+
+ if(product){
+  document.getElementById("saleUnit").value=product.unit||"Kg";
+ }
+
+});
+
 
 function addSaleItem(){
 
@@ -763,7 +786,7 @@ function addSaleItem(){
   product_id:product.id,
   product_name:product.name,
   quantity:qty,
-  unit:document.getElementById("saleUnit").value,
+  unit:product.unit||"Kg",
   rate:rate,
   amount:qty*rate
  });
@@ -773,9 +796,11 @@ function addSaleItem(){
  document.getElementById("saleQty").value="";
  document.getElementById("saleRate").value="";
  document.getElementById("saleProduct").value="";
+ document.getElementById("saleUnit").value="Kg";
 
  showMessage("Product बिल में जुड़ गया।");
 }
+
 
 function renderSaleItems(){
 
@@ -798,6 +823,7 @@ function renderSaleItems(){
 
  document.getElementById("saleTotal").textContent=total.toFixed(2);
 }
+
 
 function removeSaleItem(index){
  saleItems.splice(index,1);
@@ -2224,11 +2250,14 @@ async function loadProducts(){
 }
 
 async function addProduct(){
-  if(userRole!=="owner" && userPermissions.product_add!==true){
+
+ if(userRole!=="owner" && userPermissions.product_add!==true){
   showMessage("आपको Product जोड़ने की Permission नहीं है।",true);
   return;
  }
+
  const name=document.getElementById("pName").value.trim();
+ const unit=document.getElementById("pUnit").value;
 
  if(!name){
   showMessage("Product का नाम लिखें",true);
@@ -2237,7 +2266,8 @@ async function addProduct(){
 
  const {error}=await db.from("products").insert({
   store_id:storeId,
-  name:name
+  name:name,
+  unit:unit
  });
 
  if(error){
@@ -2246,20 +2276,24 @@ async function addProduct(){
  }
 
  document.getElementById("pName").value="";
+ document.getElementById("pUnit").value="Kg";
+
  showMessage("Product सफलतापूर्वक Save हो गया।");
  await loadProducts();
 }
 
- async function editProduct(id){
-   if(userRole!=="owner" && userPermissions.product_edit!==true){
+
+async function editProduct(id){
+
+ if(userRole!=="owner" && userPermissions.product_edit!==true){
   showMessage("आपको Product Edit करने की Permission नहीं है।",true);
   return;
  }
+
  const product=products.find(p=>p.id===id);
  if(!product)return;
 
  const newName=prompt("Product का नया नाम लिखें:",product.name);
-
  if(newName===null)return;
 
  if(!newName.trim()){
@@ -2267,8 +2301,25 @@ async function addProduct(){
   return;
  }
 
+ const newUnit=prompt(
+  "Product की Unit लिखें (Litre / Kg / Pc):",
+  product.unit||"Kg"
+ );
+
+ if(newUnit===null)return;
+
+ const unit=newUnit.trim();
+
+ if(!["Litre","Kg","Pc"].includes(unit)){
+  showMessage("Unit केवल Litre, Kg या Pc हो सकती है।",true);
+  return;
+ }
+
  const {error}=await db.from("products")
-  .update({name:newName.trim()})
+  .update({
+   name:newName.trim(),
+   unit:unit
+  })
   .eq("id",id)
   .eq("store_id",storeId);
 
@@ -2280,7 +2331,7 @@ async function addProduct(){
  showMessage("Product सफलतापूर्वक Edit हो गया।");
  await loadProducts();
 }
-
+ 
 async function deleteProduct(id){
   if(userRole!=="owner" && userPermissions.product_delete!==true){
   showMessage("आपको Product Delete करने की Permission नहीं है।",true);
