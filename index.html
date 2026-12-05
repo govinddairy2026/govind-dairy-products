@@ -44,7 +44,7 @@ footer{text-align:center;color:#77847a;padding:25px}
 <section id="loginPage" class="login-wrap">
  <div class="card">
   <h2 class="login-title">GOVIND DAIRY PRODUCTS</h2>
-  <p style="text-align:center">ग्राहक • बिक्री • भुगतान • हिसाब</p>
+  <p id="loginShopAddress" style="text-align:center">दुकान का पता</p>
   <h3>Login करें</h3>
   <label>Email</label>
   <input id="loginEmail" type="email" placeholder="अपना Email लिखें">
@@ -2663,8 +2663,15 @@ async function saveShopSettings(){
     return;
   }
 
+  localStorage.setItem("gdp_shop_address",address);
+  document.getElementById("loginShopAddress").textContent=address||"दुकान का पता";
   alert("Shop Settings सफलतापूर्वक Update हो गई।");
-} 
+}
+document.addEventListener("DOMContentLoaded",()=>{
+  const address=localStorage.getItem("gdp_shop_address")||"दुकान का पता";
+  const el=document.getElementById("loginShopAddress");
+  if(el) el.textContent=address;
+}); 
 </script>
 </body>
 </html>
