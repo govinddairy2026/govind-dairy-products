@@ -240,7 +240,36 @@ footer{text-align:center;color:#77847a;padding:25px}
 
 <section id="payments" class="page hidden">
  <h2>Payment Receipt</h2>
- <div class="notice">Payment Receipt और Receipt Number की सुविधा अगले चरण में जोड़ी जाएगी।</div>
+
+ <div class="card">
+  <h3>नया Payment प्राप्त करें</h3>
+
+  <label>ग्राहक चुनें</label>
+  <select id="paymentCustomer">
+   <option value="">Customer चुनें</option>
+  </select>
+
+  <label>Payment Date</label>
+  <input id="paymentDate" type="date">
+
+  <label>जमा रकम (₹)</label>
+  <input id="paymentAmount" type="number" min="0.01" step="0.01" placeholder="रकम दर्ज करें">
+
+  <label>Payment Mode</label>
+  <select id="paymentMode">
+   <option value="Cash">Cash</option>
+   <option value="UPI">UPI</option>
+   <option value="Bank">Bank Transfer</option>
+   <option value="Other">Other</option>
+  </select>
+
+  <label>विवरण</label>
+  <textarea id="paymentNotes" placeholder="कोई अतिरिक्त जानकारी"></textarea>
+
+  <button onclick="savePaymentReceipt()">Payment Save करें</button>
+
+  <div id="paymentMessage"></div>
+ </div>
 </section>
 
 <section id="ledger" class="page hidden">
@@ -424,12 +453,106 @@ function showPage(id,btn){
  if(id==="sales")loadSavedBills();
  if(id==="employees")loadEmployees();
 }
+
+async function savePaymentReceipt(){
+
+ const customerId=document.getElementById("paymentCustomer").value;
+ const paymentDate=document.getElementById("paymentDate").value;
+ const amount=Number(document.getElementById("paymentAmount").value);
+ const paymentMode=document.getElementById("paymentMode").value;
+ const notes=document.getElementById("paymentNotes").value.trim();
+ const message=document.getElementById("paymentMessage");
+
+ if(!customerId){
+  message.textContent="कृपया Customer चुनें।";
+  message.style.color="red";
+  return;
+ }
+
+ if(!paymentDate){
+  message.textContent="कृपया Payment Date चुनें।";
+  message.style.color="red";
+  return;
+ }
+
+ if(!Number.isFinite(amount)||amount<=0){
+  message.textContent="कृपया सही जमा रकम दर्ज करें।";
+  message.style.color="red";
+  return;
+ }
+
+ const customer=customers.find(c=>c.id===customerId);
+
+ if(!customer){
+  message.textContent="Customer नहीं मिला।";
+  message.style.color="red";
+  return;
+ }
+
+ const {data:sessionData}=await db.auth.getSession();
+ const user=sessionData.session?.user;
+
+ if(!user){
+  message.textContent="कृपया दोबारा Login करें।";
+  message.style.color="red";
+  return;
+ }
+
+ message.textContent="Payment Save हो रहा है...";
+ message.style.color="#267849";
+
+ const {data,error}=await db
+  .from("payment_receipts")
+  .insert({
+   store_id:storeId,
+   customer_id:customerId,
+   payment_date:paymentDate,
+   amount:amount,
+   payment_mode:paymentMode,
+   notes:notes||null,
+   created_by:user.id
+  })
+  .select("receipt_number")
+  .single();
+
+ if(error){
+  message.textContent="Payment Error: "+error.message;
+  message.style.color="red";
+  return;
+ }
+
+ message.textContent="Payment सफलतापूर्वक सेव हुआ। Receipt No: "+data.receipt_number;
+ message.style.color="#267849";
+
+ document.getElementById("paymentAmount").value="";
+ document.getElementById("paymentNotes").value="";
+
+}
  
 async function loadData(){
  document.getElementById("cloudStatus").textContent="● Cloud Sync चालू";
+
  await loadCustomers();
  await loadProducts();
  await loadSaleOptions();
+
+ const paymentCustomer=document.getElementById("paymentCustomer");
+
+ if(paymentCustomer){
+  paymentCustomer.innerHTML='<option value="">Customer चुनें</option>';
+
+  customers.forEach(c=>{
+   paymentCustomer.innerHTML+=`
+    <option value="${c.id}">${esc(c.name)}</option>
+   `;
+  });
+ }
+
+ const paymentDate=document.getElementById("paymentDate");
+
+ if(paymentDate){
+  paymentDate.value=new Date().toLocaleDateString("en-CA");
+ }
 }
 
 async function loadSaleOptions(){
