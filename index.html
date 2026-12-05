@@ -1994,7 +1994,7 @@ async function loadCustomerLedger(){
   };
 }
 
-
+function downloadCustomerLedgerCSV(){
 const data=[
   ["Bill Number","Date","Entry","Description","Dr (₹)","Cr (₹)","Running Balance"],
   ...customerLedgerRows.map(r=>[
@@ -2020,7 +2020,6 @@ a.download="Customer-Ledger.csv";
 a.click();
 URL.revokeObjectURL(url);
 }
-
 
 function printCustomerLedger(){
   if(!customerLedgerRows.length){
