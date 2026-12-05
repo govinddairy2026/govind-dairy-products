@@ -1770,6 +1770,7 @@ function moneyLedger(value){
 let customerLedgerRows=[];
 let customerLedgerInfo=null;
 
+
 async function loadCustomerLedger(){
   const customerId=document.getElementById("ledgerCustomer").value;
   const table=document.getElementById("ledgerTable");
@@ -1803,6 +1804,184 @@ async function loadCustomerLedger(){
       return;
     }
   }
+
+  table.innerHTML="Ledger लोड हो रहा है...";
+
+  const {data,error}=await db.from("customer_ledger")
+    .select("*")
+    .eq("store_id",storeId)
+    .eq("customer_id",customerId)
+    .order("transaction_date",{ascending:true,nullsFirst:true});
+
+  if(error){
+    table.innerHTML="Ledger Error: "+esc(error.message);
+    return;
+  }
+
+  const rows=data||[];
+  const customer=customers.find(c=>c.id===customerId)||{};
+  const openingRow=rows.find(r=>r.entry_type==="OPENING");
+  const initialBalance=Number(openingRow?.debit||0)-Number(openingRow?.credit||0);
+  const transactions=rows.filter(r=>r.transaction_date && r.entry_type!=="OPENING");
+
+  let openingBalance=initialBalance;
+  let periodRows=transactions;
+
+  if(filter!=="all"){
+    const previousRows=transactions.filter(r=>r.transaction_date<fromDate);
+    if(previousRows.length){
+      openingBalance=Number(previousRows[previousRows.length-1].running_balance||0);
+    }
+    periodRows=transactions.filter(r=>
+      r.transaction_date>=fromDate && r.transaction_date<=toDate
+    );
+  }
+
+  const money=v=>Number(v||0).toLocaleString("en-IN",{
+    minimumFractionDigits:2,
+    maximumFractionDigits:2
+  });
+
+  const dateFormat=d=>{
+    if(!d)return "—";
+    const [y,m,day]=d.split("-");
+    return `${day}-${m}-${y}`;
+  };
+
+  let running=openingBalance;
+  let totalDebit=0;
+  let totalCredit=0;
+
+  let html=`
+  <div class="ledger-statement" style="background:white;color:#222;padding:15px">
+    <div style="text-align:center;margin-bottom:18px">
+      <h2 style="margin:4px 0">GOVIND DAIRY PRODUCTS</h2>
+      <h3 style="margin:5px 0">CUSTOMER STATEMENT OF ACCOUNT</h3>
+      <h4 style="margin:5px 0">
+        FROM ${dateFormat(filter==="all"?"":fromDate)}
+        TO ${dateFormat(filter==="all"?"":toDate)}
+      </h4>
+    </div>
+
+    <div style="margin-bottom:15px;line-height:1.8">
+      <b>Customer Details</b><br>
+      Customer Name: ${esc(customer.name||"")}<br>
+      Mobile: ${esc(customer.mobile||"")}<br>
+      Address: ${esc(customer.address||"")}
+    </div>
+
+    <div style="overflow-x:auto">
+    <table style="width:100%;min-width:850px;border-collapse:collapse;font-size:13px">
+      <thead>
+        <tr style="text-align:center">
+          <th style="border:1px solid #777;padding:8px">Bill Number</th>
+          <th style="border:1px solid #777;padding:8px">Date</th>
+          <th style="border:1px solid #777;padding:8px">Entry</th>
+          <th style="border:1px solid #777;padding:8px">Description</th>
+          <th style="border:1px solid #777;padding:8px">Dr (₹)</th>
+          <th style="border:1px solid #777;padding:8px">Cr (₹)</th>
+          <th style="border:1px solid #777;padding:8px">Running Balance</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr style="font-weight:bold;background:#fff3df">
+          <td style="border:1px solid #777;padding:8px;text-align:center">—</td>
+          <td style="border:1px solid #777;padding:8px;text-align:center">—</td>
+          <td style="border:1px solid #777;padding:8px;text-align:center">Opening</td>
+          <td style="border:1px solid #777;padding:8px">Previous Balance</td>
+          <td style="border:1px solid #777;padding:8px;text-align:right">${money(Math.max(openingBalance,0))}</td>
+          <td style="border:1px solid #777;padding:8px;text-align:right">${money(Math.max(-openingBalance,0))}</td>
+          <td style="border:1px solid #777;padding:8px;text-align:right">${money(Math.abs(openingBalance))} ${openingBalance<0?"Cr":"Dr"}</td>
+        </tr>`;
+
+  periodRows.forEach(r=>{
+    const debit=Number(r.debit||0);
+    const credit=Number(r.credit||0);
+    running+=debit-credit;
+    totalDebit+=debit;
+    totalCredit+=credit;
+
+    html+=`
+      <tr>
+        <td style="border:1px solid #777;padding:8px">${esc(r.bill_number||"—")}</td>
+        <td style="border:1px solid #777;padding:8px">${dateFormat(r.transaction_date)}</td>
+        <td style="border:1px solid #777;padding:8px">${esc(r.entry_type||"")}</td>
+        <td style="border:1px solid #777;padding:8px">${esc(r.description||"")}</td>
+        <td style="border:1px solid #777;padding:8px;text-align:right">${debit?money(debit):"—"}</td>
+        <td style="border:1px solid #777;padding:8px;text-align:right">${credit?money(credit):"—"}</td>
+        <td style="border:1px solid #777;padding:8px;text-align:right">${money(Math.abs(running))} ${running<0?"Cr":"Dr"}</td>
+      </tr>`;
+  });
+
+  const closingBalance=openingBalance+totalDebit-totalCredit;
+
+  html+=`
+      <tr style="font-weight:bold">
+        <td style="border:1px solid #777;padding:8px">—</td>
+        <td style="border:1px solid #777;padding:8px">—</td>
+        <td style="border:1px solid #777;padding:8px">—</td>
+        <td style="border:1px solid #777;padding:8px;text-align:right">TOTAL</td>
+        <td style="border:1px solid #777;padding:8px;text-align:right">${money(totalDebit)}</td>
+        <td style="border:1px solid #777;padding:8px;text-align:right">${money(totalCredit)}</td>
+        <td style="border:1px solid #777;padding:8px">—</td>
+      </tr>
+      <tr style="font-weight:bold;background:#e8f5e9">
+        <td style="border:1px solid #777;padding:8px">—</td>
+        <td style="border:1px solid #777;padding:8px">—</td>
+        <td style="border:1px solid #777;padding:8px">—</td>
+        <td style="border:1px solid #777;padding:8px;text-align:right">CLOSING BALANCE</td>
+        <td style="border:1px solid #777;padding:8px" colspan="2"></td>
+        <td style="border:1px solid #777;padding:8px;text-align:right">${money(Math.abs(closingBalance))} ${closingBalance<0?"Cr":"Dr"}</td>
+      </tr>
+      </tbody>
+    </table>
+    </div>
+  </div>`;
+
+  table.innerHTML=html;
+
+  document.getElementById("ledgerOpening").textContent=moneyLedger(openingBalance);
+  document.getElementById("ledgerDebit").textContent=moneyLedger(totalDebit);
+  document.getElementById("ledgerCredit").textContent=moneyLedger(totalCredit);
+  document.getElementById("ledgerClosing").textContent=moneyLedger(closingBalance);
+
+  customerLedgerRows=[
+    {date:"",description:"Opening Balance",bill:"",debit:Math.max(openingBalance,0),credit:Math.max(-openingBalance,0),balance:openingBalance},
+    ...periodRows.map(r=>({
+      date:r.transaction_date,
+      description:r.description||r.entry_type||"",
+      bill:r.bill_number||"",
+      debit:Number(r.debit||0),
+      credit:Number(r.credit||0),
+      balance:0
+    }))
+  ];
+
+  let balance=openingBalance;
+  customerLedgerRows.forEach((r,i)=>{
+    if(i>0){
+      balance+=r.debit-r.credit;
+      r.balance=balance;
+    }
+  });
+
+  customerLedgerRows.push({
+    date:"",
+    description:"Closing Balance",
+    bill:"",
+    debit:"",
+    credit:"",
+    balance:closingBalance
+  });
+
+  customerLedgerInfo={
+    name:customer.name||"Customer",
+    mobile:customer.mobile||"",
+    address:customer.address||"",
+    from:filter==="all"?"सभी तारीखें":dateFormat(fromDate),
+    to:filter==="all"?"सभी तारीखें":dateFormat(toDate)
+  };
+}
 
   table.innerHTML="Ledger लोड हो रहा है...";
 
