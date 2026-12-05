@@ -270,6 +270,24 @@ footer{text-align:center;color:#77847a;padding:25px}
 
   <div id="paymentMessage"></div>
  </div>
+  <div class="card">
+  <h3>Saved Payment Receipts</h3>
+  <div class="table-wrap">
+   <table>
+    <thead>
+     <tr>
+      <th>Receipt Number</th>
+      <th>Date</th>
+      <th>Customer</th>
+      <th>Amount</th>
+      <th>Mode</th>
+      <th>Action</th>
+     </tr>
+    </thead>
+    <tbody id="savedPaymentRows"></tbody>
+   </table>
+  </div>
+ </div>
 </section>
 
 <section id="ledger" class="page hidden">
@@ -451,6 +469,7 @@ function showPage(id,btn){
  if(id==="customers")loadCustomers();
  if(id==="products")loadProducts();
  if(id==="sales")loadSavedBills();
+ if(id==="payments")loadSavedPaymentReceipts();
  if(id==="employees")loadEmployees();
 }
 
@@ -524,6 +543,7 @@ async function savePaymentReceipt(){
 
  message.textContent="Payment सफलतापूर्वक सेव हुआ। Receipt No: "+data.receipt_number;
  await printPaymentReceipt(data.id);
+ await loadSavedPaymentReceipts();
  message.style.color="#267849";
 
  document.getElementById("paymentAmount").value="";
@@ -1323,6 +1343,45 @@ async function printPaymentReceipt(receiptId){
  `);
 
  w.document.close();
+}
+
+async function loadSavedPaymentReceipts(){
+
+ const tbody=document.getElementById("savedPaymentRows");
+
+ tbody.innerHTML="<tr><td colspan='6'>Loading...</td></tr>";
+
+ const {data,error}=await db
+  .from("payment_receipts")
+  .select("*")
+  .eq("store_id",storeId)
+  .order("payment_date",{ascending:false})
+  .order("created_at",{ascending:false});
+
+ if(error){
+  tbody.innerHTML="<tr><td colspan='6'>"+esc(error.message)+"</td></tr>";
+  return;
+ }
+
+ if(!data || data.length===0){
+  tbody.innerHTML="<tr><td colspan='6'>अभी कोई Payment Receipt नहीं है।</td></tr>";
+  return;
+ }
+
+ tbody.innerHTML=data.map(r=>{
+  const customer=customers.find(c=>c.id===r.customer_id);
+
+  return `<tr>
+   <td>${esc(r.receipt_number)}</td>
+   <td>${esc(r.payment_date)}</td>
+   <td>${esc(customer?.name||"Customer")}</td>
+   <td>₹${Number(r.amount||0).toFixed(2)}</td>
+   <td>${esc(r.payment_mode||"")}</td>
+   <td>
+    <button onclick="printPaymentReceipt('${r.id}')">Print</button>
+   </td>
+  </tr>`;
+ }).join("");
 }
  
 async function loadCustomers(){
