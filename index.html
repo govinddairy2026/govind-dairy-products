@@ -302,21 +302,34 @@ footer{text-align:center;color:#77847a;padding:25px}
  <div class="card">
   <h3>रिपोर्ट की तारीख चुनें</h3>
 
-  <label>रिपोर्ट का प्रकार</label>
-  <select id="reportType">
-   <option value="daily">Daily Report</option>
-   <option value="monthly">Monthly Report</option>
-   <option value="custom">Custom Date Report</option>
-  </select>
+  
+<label>रिपोर्ट का प्रकार</label>
+<select id="reportType" onchange="changeReportDateFields()">
+ <option value="daily">Daily Report</option>
+ <option value="monthly">Monthly Report</option>
+ <option value="custom">Custom Date Report</option>
+</select>
 
-  <label>किस तारीख से</label>
-  <input type="date" id="reportFrom">
+<div id="dailyDateBox">
+ <label>रिपोर्ट की तारीख</label>
+ <input type="date" id="reportSingleDate">
+</div>
 
-  <label>किस तारीख तक</label>
-  <input type="date" id="reportTo">
+<div id="monthlyDateBox" style="display:none">
+ <label>महीना और वर्ष चुनें</label>
+ <input type="month" id="reportMonth">
+</div>
 
-  <button onclick="loadBusinessReport()">रिपोर्ट देखें</button>
- </div>
+<div id="customDateBox" style="display:none">
+ <label>किस तारीख से</label>
+ <input type="date" id="reportFrom">
+
+ <label>किस तारीख तक</label>
+ <input type="date" id="reportTo">
+</div>
+
+<button onclick="loadBusinessReport()">रिपोर्ट देखें</button>
+</div>
 
  <div class="card">
   <h3>रिपोर्ट का सारांश</h3>
@@ -1455,32 +1468,68 @@ async function loadSavedPaymentReceipts(){
 }
 
 
+function changeReportDateFields(){
+
+ const type=document.getElementById("reportType").value;
+
+ document.getElementById("dailyDateBox").style.display=
+  type==="daily"?"block":"none";
+
+ document.getElementById("monthlyDateBox").style.display=
+  type==="monthly"?"block":"none";
+
+ document.getElementById("customDateBox").style.display=
+  type==="custom"?"block":"none";
+}
+
 async function loadBusinessReport(){
 
  const message=document.getElementById("reportMessage");
  const type=document.getElementById("reportType").value;
 
- let from=document.getElementById("reportFrom").value;
- let to=document.getElementById("reportTo").value;
-
- if(!from){
-  message.textContent="कृपया तारीख चुनें।";
-  return;
- }
+ let from="";
+ let to="";
 
  if(type==="daily"){
+
+  from=document.getElementById("reportSingleDate").value;
   to=from;
- }
 
- if(type==="monthly"){
-  const d=new Date(from+"T00:00:00");
-  from=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-01";
-  to=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(new Date(d.getFullYear(),d.getMonth()+1,0).getDate()).padStart(2,"0");
- }
+  if(!from){
+   message.textContent="कृपया रिपोर्ट की तारीख चुनें।";
+   return;
+  }
 
- if(!to){
-  message.textContent="कृपया अंतिम तारीख चुनें।";
-  return;
+ }else if(type==="monthly"){
+
+  const month=document.getElementById("reportMonth").value;
+
+  if(!month){
+   message.textContent="कृपया महीना और वर्ष चुनें।";
+   return;
+  }
+
+  from=month+"-01";
+
+  const parts=month.split("-");
+  const lastDay=new Date(
+   Number(parts[0]),
+   Number(parts[1]),
+   0
+  ).getDate();
+
+  to=month+"-"+String(lastDay).padStart(2,"0");
+
+ }else{
+
+  from=document.getElementById("reportFrom").value;
+  to=document.getElementById("reportTo").value;
+
+  if(!from || !to){
+   message.textContent="कृपया दोनों तारीखें चुनें।";
+   return;
+  }
+
  }
 
  if(from>to){
