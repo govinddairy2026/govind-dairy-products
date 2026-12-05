@@ -469,9 +469,20 @@ footer{text-align:center;color:#77847a;padding:25px}
 
 <section id="settings" class="page hidden">
  <h2>Shop Settings</h2>
+
  <div class="card">
-  <p><b>GOVIND DAIRY PRODUCTS</b></p>
-  <p>दुकान का पता और मोबाइल नंबर अगले चरण में सेट किए जाएंगे।</p>
+  <label>Shop Name</label>
+  <input type="text" id="shopName" placeholder="दुकान का नाम">
+
+  <label>Shop Address</label>
+  <textarea id="shopAddress" placeholder="दुकान का पूरा पता"></textarea>
+
+  <label>Mobile Number</label>
+  <input type="tel" id="shopMobile" placeholder="मोबाइल नंबर">
+
+  <button type="button" onclick="saveShopSettings()">
+   Save / Update
+  </button>
  </div>
 </section>
 </main>
@@ -593,6 +604,7 @@ function showPage(id,btn){
  if(id==="sales")loadSavedBills();
  if(id==="payments")loadSavedPaymentReceipts();
  if(id==="employees")loadEmployees();
+ if(id==="settings")loadShopSettings();
 }
 
 async function savePaymentReceipt(){
@@ -2605,6 +2617,54 @@ db.auth.getSession().then(async({data,error})=>{
   await loadApp();
  }
 });
+async function loadShopSettings(){
+  if(!storeId) return;
+
+  const {data,error}=await db
+    .from("stores")
+    .select("name,address,mobile")
+    .eq("id",storeId)
+    .maybeSingle();
+
+  if(error){
+    alert("Shop Settings लोड नहीं हो पाई: "+error.message);
+    return;
+  }
+
+  if(data){
+    document.getElementById("shopName").value=data.name||"";
+    document.getElementById("shopAddress").value=data.address||"";
+    document.getElementById("shopMobile").value=data.mobile||"";
+  }
+}
+
+async function saveShopSettings(){
+  if(!storeId){
+    alert("Store ID नहीं मिली।");
+    return;
+  }
+
+  const name=document.getElementById("shopName").value.trim();
+  const address=document.getElementById("shopAddress").value.trim();
+  const mobile=document.getElementById("shopMobile").value.trim();
+
+  if(!name){
+    alert("कृपया दुकान का नाम भरें।");
+    return;
+  }
+
+  const {error}=await db
+    .from("stores")
+    .update({name,address,mobile})
+    .eq("id",storeId);
+
+  if(error){
+    alert("Update नहीं हुआ: "+error.message);
+    return;
+  }
+
+  alert("Shop Settings सफलतापूर्वक Update हो गई।");
+} 
 </script>
 </body>
 </html>
