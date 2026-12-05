@@ -320,6 +320,10 @@ footer{text-align:center;color:#77847a;padding:25px}
 
  <div class="card">
   <h3>रिपोर्ट का सारांश</h3>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0">
+ <button onclick="exportReportExcel()">Excel Download</button>
+ <button onclick="exportReportPDF()">PDF / Print</button>
+</div>
 
   <div class="grid">
    <div class="stat-card">
@@ -1553,6 +1557,87 @@ async function loadBusinessReport(){
   rows.length?rows.join(""):"<tr><td colspan='4'>इस अवधि में कोई रिकॉर्ड नहीं मिला।</td></tr>";
 
  message.textContent="रिपोर्ट सफलतापूर्वक लोड हो गई।";
+}
+
+
+function exportReportExcel(){
+
+ const table=document.getElementById("reportCustomerRows");
+ const rows=[...table.querySelectorAll("tr")];
+
+ if(!rows.length || rows[0].innerText.includes("कोई रिकॉर्ड")){
+  alert("पहले रिपोर्ट लोड करें।");
+  return;
+ }
+
+ let csv="\uFEFFCustomer,Total Sale,Total Payment,Balance\n";
+
+ rows.forEach(row=>{
+  const cells=[...row.querySelectorAll("td")].map(
+   cell=>'"'+cell.innerText.replace(/"/g,'""')+'"'
+  );
+  if(cells.length===4) csv+=cells.join(",")+"\n";
+ });
+
+ const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;
+ a.download="Govind-Dairy-Report.csv";
+ a.click();
+ URL.revokeObjectURL(url);
+}
+
+function exportReportPDF(){
+
+ const table=document.getElementById("reportCustomerRows");
+
+ if(!table.innerText.trim() ||
+    table.innerText.includes("रिपोर्ट देखने")){
+  alert("पहले रिपोर्ट लोड करें।");
+  return;
+ }
+
+ const content=`
+ <html>
+ <head>
+ <title>Govind Dairy Products Report</title>
+ <style>
+ body{font-family:Arial;padding:25px;color:#222}
+ h2{text-align:center;color:#267849}
+ table{width:100%;border-collapse:collapse;margin-top:20px}
+ th,td{border:1px solid #999;padding:9px;text-align:left}
+ th{background:#eee}
+ .summary{display:flex;gap:25px;flex-wrap:wrap;margin-top:20px}
+ </style>
+ </head>
+ <body>
+ <h2>GOVIND DAIRY PRODUCTS</h2>
+ <h3>Business Report</h3>
+ <div class="summary">
+ <p>Total Sale: ${document.getElementById("reportTotalSale").innerText}</p>
+ <p>Total Payment: ${document.getElementById("reportTotalPayment").innerText}</p>
+ <p>Total Bills: ${document.getElementById("reportTotalBills").innerText}</p>
+ <p>Total Receipts: ${document.getElementById("reportTotalReceipts").innerText}</p>
+ </div>
+ <table>
+ <thead>
+ <tr><th>Customer</th><th>Total Sale</th><th>Total Payment</th><th>Balance</th></tr>
+ </thead>
+ <tbody>${table.innerHTML}</tbody>
+ </table>
+ </body>
+ </html>`;
+
+ const win=window.open("","_blank");
+ if(!win){
+  alert("PDF Print के लिए Popup की अनुमति दें।");
+  return;
+ }
+
+ win.document.write(content);
+ win.document.close();
+ win.onload=()=>win.print();
 }
  
 async function loadCustomers(){
