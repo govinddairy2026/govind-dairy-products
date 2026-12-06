@@ -1180,11 +1180,97 @@ async function loadSavedBills(){
    <td>
    <button onclick="editSavedBill('${s.id}')">Edit</button>
    <button onclick="printSavedBill('${s.id}')">Print</button>
+   <button onclick="sendSaleBillWhatsApp('${s.id}')" style="background:#25D366">
+ WhatsApp
+</button>
    </td>
   </tr>`;
  }).join("");
 }
 
+async function sendSaleBillWhatsApp(saleId){
+
+ const w=window.open("about:blank","_blank");
+
+ if(!w){
+  showMessage("WhatsApp खोलने के लिए Popup Allow करें।",true);
+  return;
+ }
+
+ const {data:sale,error}=await db
+  .from("sales")
+  .select("*")
+  .eq("id",saleId)
+  .eq("store_id",storeId)
+  .single();
+
+ if(error || !sale){
+  w.close();
+  showMessage("Bill नहीं मिला।",true);
+  return;
+ }
+
+ const customer=customers.find(c=>c.id===sale.customer_id);
+
+ if(!customer || !customer.mobile){
+  w.close();
+  showMessage("Customer का Mobile Number उपलब्ध नहीं है।",true);
+  return;
+ }
+
+ const {data:items,error:itemError}=await db
+  .from("sale_items")
+  .select("*")
+  .eq("sale_id",saleId)
+  .eq("store_id",storeId);
+
+ if(itemError){
+  w.close();
+  showMessage("Bill Items Load नहीं हुए।",true);
+  return;
+ }
+
+ let mobile=String(customer.mobile).replace(/\D/g,"");
+
+ if(mobile.length===10) mobile="91"+mobile;
+
+ const current=Number(sale.current_bill_amount||0);
+ const previous=sale.previous_balance_included
+  ? Number(sale.previous_balance_amount||0)
+  : 0;
+ const paid=Number(sale.paid_amount||0);
+ const balance=current+previous-paid;
+
+ let message=
+  "🙏 GOVIND DAIRY PRODUCTS 🙏\n"+
+  "बिल नंबर: "+sale.bill_number+"\n"+
+  "दिनांक: "+sale.bill_date+"\n"+
+  "ग्राहक: "+customer.name+"\n\n"+
+  "🛒 BILL DETAILS\n";
+
+ (items||[]).forEach((item,i)=>{
+  message+=
+   (i+1)+". "+item.product_name+
+   " - "+item.quantity+" "+item.unit+
+   " × ₹"+Number(item.rate).toFixed(2)+
+   " = ₹"+Number(item.amount).toFixed(2)+"\n";
+ });
+
+ message+="\nCurrent Bill: ₹"+current.toFixed(2);
+
+ if(previous>0){
+  message+="\nPrevious Balance: ₹"+previous.toFixed(2);
+ }
+
+ message+=
+  "\nPaid Amount: ₹"+paid.toFixed(2)+
+  "\nबाकी रकम: ₹"+balance.toFixed(2)+
+  "\n\nधन्यवाद! 🙏";
+
+ w.location.href=
+  "https://wa.me/"+mobile+"?text="+encodeURIComponent(message);
+}
+ 
  async function editSavedBill(saleId){
 
  if(userRole!=="owner" && userPermissions.sale_edit!==true){
@@ -1391,9 +1477,35 @@ async function printSavedBill(saleId){
     .signatures div{width:40%;border-top:1px solid #555;text-align:center;padding-top:8px}
     .thanks{text-align:center;margin-top:35px;font-weight:bold}
     @media print{
-     body{margin:12mm}
-     @page{size:A4;margin:10mm}
-    }
+ @page{
+  size:A4 landscape;
+  margin:5mm;
+ }
+
+ body{
+  width:287mm;
+  height:100mm;
+  margin:0;
+  padding:2mm;
+  font-size:9px;
+  overflow:hidden;
+ }
+
+ .shop-name{font-size:17px}
+ .invoice-title{font-size:13px;margin-top:3px}
+ .details{margin-top:7px;gap:10px}
+ .details div{line-height:1.3}
+ table{margin-top:7px;font-size:9px}
+ th,td{padding:3px}
+ .amount-words{margin-top:5px}
+ .amount-box{width:230px;margin-top:5px}
+ .amount-row{padding:2px}
+ .total-row,.balance-row{font-size:10px}
+ .words{margin-top:3px}
+ .signatures{margin-top:10px}
+ .signatures div{padding-top:3px}
+ .thanks{margin-top:6px}
+}
    </style>
   </head>
   <body>
