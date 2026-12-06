@@ -1516,25 +1516,23 @@ async function printSavedBill(saleId){
 
  @page{
   size:A4 landscape;
-  margin:0;
+  margin:5mm;
  }
 
  @media print{
   html,body{
    margin:0 !important;
    padding:0 !important;
-   width:297mm;
-   height:210mm;
   }
   body{
-   width:148.5mm;
-   height:210mm;
-   padding:5mm;
+   width:143.5mm;
+   height:200mm;
    display:flex;
    flex-direction:column;
    overflow:hidden;
    font-size:10px;
   }
+  body>*{flex-shrink:0}
   .signatures{margin-top:auto}
  }
 </style>
