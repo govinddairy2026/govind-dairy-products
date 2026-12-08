@@ -1019,9 +1019,7 @@ window.addEventListener("popstate",function(){
  showPage(previousPage,btn,true);
 });
 
-
-async function savePaymentReceipt(){
-document.getElementById("cancelPaymentEditBtn").style.display="none"; 
+async function savePaymentReceipt(){ 
 
  const customerId=document.getElementById("paymentCustomer").value;
  const paymentDate=document.getElementById("paymentDate").value;
@@ -1134,37 +1132,6 @@ document.getElementById("cancelPaymentEditBtn").style.display="none";
  }
 
  message.style.color="#267849";
-}
-
- const {data,error}=await db
-  .from("payment_receipts")
-  .insert({
-   store_id:storeId,
-   customer_id:customerId,
-   payment_date:paymentDate,
-   payment_time:new Date().toTimeString().slice(0,8),
-   amount:amount,
-   payment_mode:paymentMode,
-   notes:notes||null,
-   created_by:user.id
-  })
-  .select("id,receipt_number")
-  .single();
-
- if(error){
-  message.textContent="Payment Error: "+error.message;
-  message.style.color="red";
-  return;
- }
-
- message.textContent="Payment सफलतापूर्वक सेव हुआ। Receipt No: "+data.receipt_number;
- await printPaymentReceipt(data.id);
- await loadSavedPaymentReceipts();
- message.style.color="#267849";
-
- document.getElementById("paymentAmount").value="";
- document.getElementById("paymentNotes").value="";
-
 }
  
 async function loadData(){
