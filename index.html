@@ -125,6 +125,169 @@ th{background:#078447;color:white}
  .sale-actions button{font-size:15px;min-height:60px}
  .sale-grand strong{font-size:24px}
 }
+
+/* MOBILE DESIGN - GOVIND DAIRY PRODUCTS */
+@media (max-width: 700px) {
+
+  .app-topbar {
+    padding: 12px;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .brand-mark {
+    width: 55px;
+    height: 55px;
+    flex-shrink: 0;
+  }
+
+  .brand-copy h2 {
+    font-size: 19px;
+    line-height: 1.3;
+  }
+
+  .brand-copy small {
+    font-size: 12px;
+  }
+
+  .top-actions {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    justify-content: space-between;
+  }
+
+  .app-shell {
+    display: block;
+    width: 100%;
+  }
+
+  .sidebar {
+    width: 100%;
+    padding: 8px;
+    border-right: 0;
+    border-bottom: 2px solid #e1e8e5;
+  }
+
+  nav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    overflow: visible;
+  }
+
+  nav button {
+    min-width: 0;
+    min-height: 58px;
+    padding: 6px 3px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    white-space: normal;
+    text-align: center;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+
+  nav button:before {
+    display: block;
+    width: auto;
+    font-size: 18px;
+  }
+
+  .workspace {
+    width: 100%;
+    padding: 10px;
+    min-width: 0;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .stat {
+    min-width: 0;
+    padding: 13px 10px;
+  }
+
+  .stat strong {
+    font-size: 21px;
+    overflow-wrap: anywhere;
+  }
+
+  .stat span {
+    font-size: 12px;
+  }
+
+  .sale-customer-row {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .sale-product-panel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .sale-bottom-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .sale-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sale-actions button {
+    min-width: 0;
+    font-size: 14px;
+    min-height: 55px;
+  }
+
+  .sale-grand strong {
+    font-size: 24px;
+  }
+
+  .table-wrap,
+  .sale-table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  input,
+  select,
+  textarea,
+  button {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 380px) {
+  .workspace {
+    padding: 7px;
+  }
+
+  .grid {
+    gap: 7px;
+  }
+
+  .stat {
+    padding: 10px 7px;
+  }
+
+  .stat strong {
+    font-size: 18px;
+  }
+
+  nav button {
+    font-size: 10px;
+  }
+}
+ 
 </style>
 </head>
 <body>
