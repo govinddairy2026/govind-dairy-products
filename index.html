@@ -287,6 +287,53 @@ th{background:#078447;color:white}
     font-size: 10px;
   }
 }
+
+/* MOBILE FULL SCREEN PAGE NAVIGATION */
+.mobile-back-btn {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .mobile-back-btn:not(.hidden) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: auto;
+    min-width: 100px;
+    min-height: 42px;
+    margin: 0 0 12px;
+    padding: 9px 16px;
+    border: 0;
+    border-radius: 10px;
+    background: #087d45;
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .app-shell.mobile-page-open .sidebar {
+    display: none;
+  }
+
+  .app-shell.mobile-page-open .workspace {
+    width: 100%;
+    min-height: calc(100vh - 10px);
+    padding: 12px;
+  }
+
+  .app-shell.mobile-page-open .page:not(.hidden) {
+    display: block;
+    width: 100%;
+    min-height: calc(100vh - 80px);
+  }
+}
+
+@media (min-width: 701px) {
+  #mobileBackBtn {
+    display: none !important;
+  }
+}
  
 </style>
 </head>
@@ -337,6 +384,13 @@ th{background:#078447;color:white}
   </nav>
  </aside>
  <div class="workspace">
+ <button
+  type="button"
+  id="mobileBackBtn"
+  class="mobile-back-btn hidden"
+  onclick="mobileGoBack()">
+  ← Back
+</button> 
 <main>
 <div id="message"></div>
 
@@ -541,6 +595,7 @@ th{background:#078447;color:white}
   <textarea id="paymentNotes" placeholder="कोई अतिरिक्त जानकारी"></textarea>
 
   <button onclick="savePaymentReceipt()">Payment Save करें</button>
+<button onclick="cancelPaymentEdit()" id="cancelPaymentEditBtn" style="display:none;background:#777;color:white">Cancel Edit</button>
 
   <div id="paymentMessage"></div>
  </div>
@@ -868,18 +923,81 @@ async function logout(){
  document.getElementById("loginMessage").textContent="";
 }
 
-function showPage(id,btn){
+
+let mobilePageHistory = [];
+let mobileCurrentPage = "dashboard";
+let editingPaymentReceiptId = null; 
+
+function mobileFindNavButton(id){
+ return Array.from(document.querySelectorAll("nav button")).find(b=>{
+  const action=b.getAttribute("onclick")||"";
+  return action.includes("showPage('"+id+"'") ||
+         action.includes('showPage("'+id+'"');
+ });
+}
+
+function mobileGoBack(){
+ if(!window.matchMedia("(max-width: 700px)").matches){
+  return;
+ }
+
+ if(mobilePageHistory.length>0){
+  history.back();
+ }else{
+  const btn=mobileFindNavButton("dashboard");
+  showPage("dashboard",btn,true);
+ }
+}
+
+function showPage(id,btn,fromPopState=false){
 
  if(id==="employees" && userRole!=="owner"){
   showMessage("केवल Owner ही Employee Management खोल सकता है।",true);
   return;
  }
 
+ const isMobile=window.matchMedia("(max-width: 700px)").matches;
+ const shell=document.querySelector(".app-shell");
+ const backBtn=document.getElementById("mobileBackBtn");
+
+ if(isMobile){
+
+  if(!fromPopState && id!==mobileCurrentPage){
+   mobilePageHistory.push(mobileCurrentPage);
+   history.pushState({mobilePage:id},"","#"+id);
+  }
+
+  mobileCurrentPage=id;
+
+  if(shell){
+   shell.classList.toggle("mobile-page-open",id!=="dashboard");
+  }
+
+  if(backBtn){
+   backBtn.classList.toggle("hidden",id==="dashboard");
+  }
+
+ }else{
+
+  mobileCurrentPage=id;
+
+  if(shell){
+   shell.classList.remove("mobile-page-open");
+  }
+
+  if(backBtn){
+   backBtn.classList.add("hidden");
+  }
+ }
+
  document.querySelectorAll(".page").forEach(p=>p.classList.add("hidden"));
  document.getElementById(id).classList.remove("hidden");
 
- document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
- btn.classList.add("active");
+ document.querySelectorAll("nav button").forEach(p=>p.classList.remove("active"));
+
+ if(btn){
+  btn.classList.add("active");
+ }
 
  if(id==="customers")loadCustomers();
  if(id==="products")loadProducts();
@@ -889,7 +1007,21 @@ function showPage(id,btn){
  if(id==="settings")loadShopSettings();
 }
 
+window.addEventListener("popstate",function(){
+
+ if(!window.matchMedia("(max-width: 700px)").matches){
+  return;
+ }
+
+ const previousPage=mobilePageHistory.pop()||"dashboard";
+ const btn=mobileFindNavButton(previousPage);
+
+ showPage(previousPage,btn,true);
+});
+
+
 async function savePaymentReceipt(){
+document.getElementById("cancelPaymentEditBtn").style.display="none"; 
 
  const customerId=document.getElementById("paymentCustomer").value;
  const paymentDate=document.getElementById("paymentDate").value;
@@ -933,8 +1065,76 @@ async function savePaymentReceipt(){
   return;
  }
 
- message.textContent="Payment Save हो रहा है...";
+ message.textContent=editingPaymentReceiptId
+  ?"Payment Update हो रहा है..."
+  :"Payment Save हो रहा है...";
  message.style.color="#267849";
+
+ const paymentData={
+  customer_id:customerId,
+  payment_date:paymentDate,
+  amount:amount,
+  payment_mode:paymentMode,
+  notes:notes||null
+ };
+
+ let result;
+
+ if(editingPaymentReceiptId){
+
+  result=await db
+   .from("payment_receipts")
+   .update(paymentData)
+   .eq("id",editingPaymentReceiptId)
+   .eq("store_id",storeId)
+   .select("id,receipt_number")
+   .single();
+
+ }else{
+
+  paymentData.store_id=storeId;
+  paymentData.payment_time=new Date().toTimeString().slice(0,8);
+  paymentData.created_by=user.id;
+
+  result=await db
+   .from("payment_receipts")
+   .insert(paymentData)
+   .select("id,receipt_number")
+   .single();
+ }
+
+ const {data,error}=result;
+
+ if(error){
+  message.textContent="Payment Error: "+error.message;
+  message.style.color="red";
+  return;
+ }
+
+ const wasEditing=Boolean(editingPaymentReceiptId);
+ editingPaymentReceiptId=null;
+
+ message.textContent=(wasEditing
+  ?"Payment Receipt सफलतापूर्वक Update हुई। Receipt No: "
+  :"Payment सफलतापूर्वक सेव हुआ। Receipt No: ")+data.receipt_number;
+
+ document.getElementById("paymentAmount").value="";
+ document.getElementById("paymentNotes").value="";
+
+ const saveButton=document.querySelector(
+  '#payments button[onclick="savePaymentReceipt()"]'
+ );
+
+ if(saveButton)saveButton.textContent="Payment Save करें";
+
+ await loadSavedPaymentReceipts();
+
+ if(!wasEditing){
+  await printPaymentReceipt(data.id);
+ }
+
+ message.style.color="#267849";
+}
 
  const {data,error}=await db
   .from("payment_receipts")
@@ -1321,7 +1521,7 @@ async function loadSavedBills(){
   .from("sales")
   .select("*")
   .eq("store_id",storeId)
-  .order("bill_date",{ascending:false});
+  .order("bill_number",{ascending:false})
 
  if(error){
   tbody.innerHTML="<tr><td colspan='5'>"+esc(error.message)+"</td></tr>";
@@ -1961,6 +2161,7 @@ async function printPaymentReceipt(receiptId){
  w.document.close();
 }
 
+
 async function loadSavedPaymentReceipts(){
 
  const tbody=document.getElementById("savedPaymentRows");
@@ -1995,11 +2196,119 @@ async function loadSavedPaymentReceipts(){
    <td>${esc(r.payment_mode||"")}</td>
    <td>
     <button onclick="printPaymentReceipt('${r.id}')">Print</button>
+    <button onclick="editPaymentReceipt('${r.id}')">Edit</button>
+    <button onclick="deletePaymentReceipt('${r.id}')" style="background:#dc2626;color:white">Delete</button>
    </td>
   </tr>`;
  }).join("");
 }
 
+async function editPaymentReceipt(id){
+document.getElementById("cancelPaymentEditBtn").style.display="inline-block"; 
+
+ const {data,error}=await db
+  .from("payment_receipts")
+  .select("*")
+  .eq("id",id)
+  .eq("store_id",storeId)
+  .single();
+
+ if(error || !data){
+  alert("Payment Receipt नहीं मिली।");
+  return;
+ }
+
+ editingPaymentReceiptId=id;
+
+ document.getElementById("paymentCustomer").value=data.customer_id;
+ document.getElementById("paymentDate").value=data.payment_date;
+ document.getElementById("paymentAmount").value=data.amount;
+ document.getElementById("paymentMode").value=data.payment_mode||"";
+ document.getElementById("paymentNotes").value=data.notes||"";
+
+ const saveButton=document.querySelector(
+  '#payments button[onclick="savePaymentReceipt()"]'
+ );
+
+ if(saveButton)saveButton.textContent="Update Payment";
+
+ document.getElementById("paymentMessage").textContent=
+  "Receipt "+data.receipt_number+" Edit हो रही है।";
+
+ document.getElementById("paymentMessage").style.color="#267849";
+
+ document.getElementById("paymentCustomer").scrollIntoView({
+  behavior:"smooth",
+  block:"center"
+ });
+} 
+
+async function deletePaymentReceipt(id){
+
+ const confirmDelete=confirm(
+  "क्या आप यह Payment Receipt हमेशा के लिए Delete करना चाहते हैं?"
+ );
+
+ if(!confirmDelete){
+  return;
+ }
+
+ const {error}=await db
+  .from("payment_receipts")
+  .delete()
+  .eq("id",id)
+  .eq("store_id",storeId);
+
+ if(error){
+  alert("Receipt Delete Error: "+error.message);
+  return;
+ }
+
+ if(editingPaymentReceiptId===id){
+  editingPaymentReceiptId=null;
+
+  document.getElementById("paymentAmount").value="";
+  document.getElementById("paymentNotes").value="";
+
+  const saveButton=document.querySelector(
+   '#payments button[onclick="savePaymentReceipt()"]'
+  );
+
+  if(saveButton)saveButton.textContent="Payment Save करें";
+ }
+
+ document.getElementById("paymentMessage").textContent=
+  "Payment Receipt सफलतापूर्वक Delete हो गई।";
+
+ document.getElementById("paymentMessage").style.color="#267849";
+
+ await loadSavedPaymentReceipts();
+}
+
+function cancelPaymentEdit(){
+
+ editingPaymentReceiptId=null;
+
+ document.getElementById("paymentCustomer").value="";
+ document.getElementById("paymentDate").value="";
+ document.getElementById("paymentAmount").value="";
+ document.getElementById("paymentMode").value="";
+ document.getElementById("paymentNotes").value="";
+
+ const saveButton=document.querySelector(
+  '#payments button[onclick="savePaymentReceipt()"]'
+ );
+
+ if(saveButton)saveButton.textContent="Payment Save करें";
+
+ document.getElementById("cancelPaymentEditBtn").style.display="none";
+
+ document.getElementById("paymentMessage").textContent=
+  "Edit Cancel कर दिया गया है।";
+
+ document.getElementById("paymentMessage").style.color="#777";
+}
+ 
 function changeReportDateFields(){
 
  const type=document.getElementById("reportType").value;
