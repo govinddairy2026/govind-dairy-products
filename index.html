@@ -555,11 +555,21 @@ th{background:#078447;color:white}
   <span>Bill Amount (छूट के बाद) :</span>
   <strong>₹<span id="saleBillAmount">0.00</span></strong>
 </div>
-   
-    <div class="sale-summary-row">
-      <label for="salePaidAmount">Received Amount (प्राप्त राशि) :</label>
-      <input type="number" id="salePaidAmount" step="0.01" min="0" value="0">
-    </div>
+
+<div class="sale-summary-row">
+  <span>Previous Balance (पुराना बाकी) :</span>
+  <strong>₹<span id="salePreviousBalance">0.00</span></strong>
+</div>
+
+<div class="sale-summary-row">
+  <span>New Balance (कुल बाकी) :</span>
+  <strong>₹<span id="saleGrandTotal">0.00</span></strong>
+</div>
+
+<div class="sale-summary-row">
+  <label for="salePaidAmount">Received Amount (प्राप्त राशि) :</label>
+  <input type="number" id="salePaidAmount" step="0.01" min="0" value="0">
+</div>
 
     <div class="sale-summary-row">
       <span>Final Balance (अंतिम बाकी) :</span>
