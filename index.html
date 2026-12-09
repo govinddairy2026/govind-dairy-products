@@ -525,27 +525,44 @@ th{background:#078447;color:white}
    </table>
   </div>
 
-  <div class="sale-bottom-grid">
-   <div class="sale-summary">
-    <div class="sale-summary-row"><span>कुल राशि (Total Amount) :</span><strong>₹<span id="saleTotal">0.00</span></strong></div>
-    <div class="sale-summary-row"><span>छूट (Discount) :</span><span>₹0.00</span></div>
-    <div class="sale-summary-row sale-grand"><span>कुल देय राशि (Grand Total) :</span><strong>₹<span id="saleGrandTotal">0.00</span></strong></div>
-   </div>
-   <div class="sale-payment">
+<div class="sale-bottom-grid">
+  <div class="sale-summary">
+
     <div class="sale-summary-row">
-     <label for="salePaidAmount">प्राप्त राशि (Received) :</label>
-     <input type="number" id="salePaidAmount" step="0.01" min="0" value="0">
+      <span>Bill Amount (बिल राशि) :</span>
+      <strong>₹<span id="saleTotal">0.00</span></strong>
     </div>
+
     <div class="sale-summary-row">
-     <span>बाकी राशि (Balance) :</span>
-     <strong class="sale-balance">₹<span id="saleBalance">0.00</span></strong>
+      <span>Previous Balance (पुराना बाकी) :</span>
+      <strong>₹<span id="salePreviousBalance">0.00</span></strong>
     </div>
+
+    <div class="sale-summary-row sale-grand">
+      <span>New Balance (नई कुल राशि) :</span>
+      <strong>₹<span id="saleGrandTotal">0.00</span></strong>
+    </div>
+
+    <div class="sale-summary-row">
+      <label for="salePaidAmount">Received Amount (प्राप्त राशि) :</label>
+      <input type="number" id="salePaidAmount" step="0.01" min="0" value="0">
+    </div>
+
+    <div class="sale-summary-row">
+      <span>Final Balance (अंतिम बाकी) :</span>
+      <strong class="sale-balance">₹<span id="saleBalance">0.00</span></strong>
+    </div>
+
     <div class="sale-field" style="margin-top:10px">
-     <label>Previous Balance इस बिल में जोड़ना है?</label>
-     <select id="includePreviousBalance"><option value="no">नहीं</option><option value="yes">हाँ</option></select>
+      <label>Previous Balance इस बिल में जोड़ना है?</label>
+      <select id="includePreviousBalance">
+        <option value="no">नहीं</option>
+        <option value="yes">हाँ</option>
+      </select>
     </div>
-   </div>
+
   </div>
+</div>
 
   <div class="sale-actions">
    <button type="button" class="print" onclick="printLatestSaleBill()">🖨 Print Bill<br>(प्रिंट)</button>
@@ -1197,7 +1214,50 @@ document.getElementById("saleProduct").addEventListener("change",function(){
  }
 
 });
+ 
+// Customer चुनते ही Previous Balance Load होगा
+document.getElementById("saleCustomer").addEventListener("change",async function(){
 
+ const customerId=this.value;
+
+ window.salePreviousBalance=0;
+
+ if(!customerId){
+  updateSalePreview();
+  return;
+ }
+
+ let query=db
+  .from("customer_ledger")
+  .select("entry_id,debit,credit")
+  .eq("customer_id",customerId)
+  .eq("store_id",storeId);
+
+ // Edit करते समय उसी Bill को Previous Balance में दोबारा न जोड़ें
+ if(editingSaleId){
+  query=query.neq("entry_id",editingSaleId);
+ }
+
+ const {data,error}=await query;
+
+ if(error){
+  showMessage("Previous Balance Load Error: "+error.message,true);
+  return;
+ }
+
+ window.salePreviousBalance=(data||[]).reduce(
+  (sum,row)=>sum+Number(row.debit||0)-Number(row.credit||0),
+  0
+ );
+
+ updateSalePreview();
+});
+
+
+// Previous Balance Yes/No बदलने पर हिसाब अपडेट होगा
+document.getElementById("includePreviousBalance").addEventListener("change",function(){
+ updateSalePreview();
+});
 
 function addSaleItem(){
 
@@ -1242,22 +1302,43 @@ function addSaleItem(){
  showMessage("Product बिल में जुड़ गया।");
 }
 
-
 function updateSalePreview(){
+
  const qty=Number(document.getElementById("saleQty")?.value||0);
  const rate=Number(document.getElementById("saleRate")?.value||0);
+
  const line=document.getElementById("saleLineAmount");
  if(line) line.value=(qty*rate).toFixed(2);
- const total=saleItems.reduce((sum,item)=>sum+item.amount,0);
+
+ const total=saleItems.reduce((sum,item)=>sum+Number(item.amount||0),0);
+
  const paid=Number(document.getElementById("salePaidAmount")?.value||0);
+
+ const includePrevious=
+  document.getElementById("includePreviousBalance")?.value==="yes";
+
+ const previousBalance=includePrevious
+  ? Number(window.salePreviousBalance||0)
+  : 0;
+
+ const newBalance=total+previousBalance;
+ const finalBalance=Math.max(0,newBalance-paid);
+
+ const totalEl=document.getElementById("saleTotal");
+ const previousEl=document.getElementById("salePreviousBalance");
  const grand=document.getElementById("saleGrandTotal");
  const balance=document.getElementById("saleBalance");
- if(grand) grand.textContent=total.toFixed(2);
- if(balance) balance.textContent=Math.max(0,total-paid).toFixed(2);
+
+ if(totalEl) totalEl.textContent=total.toFixed(2);
+ if(previousEl) previousEl.textContent=previousBalance.toFixed(2);
+ if(grand) grand.textContent=newBalance.toFixed(2);
+ if(balance) balance.textContent=finalBalance.toFixed(2);
 }
+ 
 function newSaleEntry(){
  if(editingSaleId && !confirm("Edit किया जा रहा बिल छोड़कर नई एंट्री शुरू करें?")) return;
  saleItems=[]; editingSaleId=null; editingSaleData=null;
+ window.salePreviousBalance=0;
  renderSaleItems();
  document.getElementById("saleCustomer").value="";
  document.getElementById("saleDate").value=new Date().toISOString().slice(0,10);
@@ -1341,19 +1422,20 @@ if(userRole!=="owner" && userPermissions[requiredPermission]!==true){
   return;
  }
 
- const total=saleItems.reduce((sum,item)=>sum+item.amount,0);
- const paidAmount=Number(document.getElementById("salePaidAmount").value||0);
-const includePrevious=document.getElementById("includePreviousBalance").value==="yes";
+const total=saleItems.reduce((sum,item)=>sum+item.amount,0);
 
-if(paidAmount<0 || paidAmount>total){
- showMessage("Paid Amount सही भरें।",true);
- return;
-}
+const paidAmount=Number(
+ document.getElementById("salePaidAmount").value||0
+);
+
+const includePrevious=
+ document.getElementById("includePreviousBalance").value==="yes";
 
 const {data:ledgerRows,error:ledgerError}=await db
  .from("customer_ledger")
  .select("entry_id,debit,credit")
- .eq("customer_id",customerId);
+ .eq("customer_id",customerId)
+ .eq("store_id",storeId);
 
 if(ledgerError){
  showMessage("Previous Balance Load Error: "+ledgerError.message,true);
@@ -1368,6 +1450,13 @@ const previousBalance=(ledgerRows||[])
 
 const previousIncluded=includePrevious && previousBalance>0;
 
+const maximumReceived=total+(previousIncluded?previousBalance:0);
+
+if(paidAmount<0 || paidAmount>maximumReceived){
+ showMessage("Received Amount सही भरें। अधिकतम राशि ₹"+maximumReceived.toFixed(2)+" हो सकती है।",true);
+ return;
+}
+ 
  let sale=null;
  let saleError=null;
 
@@ -1460,6 +1549,7 @@ renderSaleItems();
 
 editingSaleId=null;
 editingSaleData=null;
+window.salePreviousBalance=0; 
 
 document.getElementById("saleCustomer").value="";
 document.getElementById("saleDate").value=new Date().toISOString().slice(0,10);
@@ -1650,6 +1740,28 @@ async function sendSaleBillWhatsApp(saleId){
  }));
 
  renderSaleItems();
+
+window.salePreviousBalance=0;
+
+const {data:ledgerRows,error:ledgerError}=await db
+ .from("customer_ledger")
+ .select("entry_id,debit,credit")
+ .eq("customer_id",sale.customer_id)
+ .eq("store_id",storeId);
+
+if(ledgerError){
+ showMessage("Previous Balance Load Error: "+ledgerError.message,true);
+ return;
+}
+
+window.salePreviousBalance=(ledgerRows||[])
+ .filter(row=>row.entry_id!==saleId)
+ .reduce(
+  (sum,row)=>sum+Number(row.debit||0)-Number(row.credit||0),
+  0
+ );
+
+updateSalePreview();  
 
  const saveButton=document.querySelector(
   '#sales button[onclick="saveSale()"]'
