@@ -369,6 +369,70 @@ th{background:#078447;color:white}
  .app-shell.mobile-page-open .mobile-bottom-nav{display:none}
 }
 
+
+/* KEEP ONLY THE NEW DASHBOARD DESIGN ON ALL SCREEN SIZES */
+.desktop-dashboard-title,
+.desktop-dashboard-card{display:none!important}
+.mobile-dashboard-heading{
+  display:flex;flex-direction:column;gap:3px;margin:2px 2px 13px;
+  color:#123c7a;font-size:22px;font-weight:800
+}
+.mobile-dashboard-heading small{font-size:13px;color:#58718e;font-weight:600}
+#dashboard .dashboard-stats{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:10px;margin-bottom:18px
+}
+#dashboard .stat{
+  border:0;border-radius:16px;min-height:105px;padding:13px 12px;
+  color:white;box-shadow:0 4px 12px #173e7220;
+  display:flex;flex-direction:column;justify-content:space-between
+}
+#dashboard .stat span{font-size:13px;font-weight:700}
+#dashboard .stat strong{font-size:23px;margin-top:9px;color:white}
+#dashboard .stat-customers{background:linear-gradient(135deg,#087cf0,#0753c8)}
+#dashboard .stat-products{background:linear-gradient(135deg,#10b95a,#078447)}
+#dashboard .stat-sales{background:linear-gradient(135deg,#ff9b08,#f36b00)}
+#dashboard .stat-payments{background:linear-gradient(135deg,#8546ed,#5220c8)}
+.mobile-dashboard-section-title{
+  display:flex;align-items:baseline;justify-content:space-between;
+  margin:8px 2px 10px;color:#102d5d
+}
+.mobile-dashboard-section-title b{font-size:18px}
+.mobile-dashboard-section-title small{font-size:12px;color:#718096}
+.mobile-menu-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.mobile-menu-card{
+  background:#fff;color:#111b32;border:1px solid #dce8f8;border-radius:17px;
+  min-height:116px;padding:12px 5px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:4px;
+  box-shadow:0 3px 10px #164b8b16
+}
+.mobile-menu-card>span{
+  width:48px;height:48px;border-radius:50%;display:grid;place-items:center;
+  font-size:25px;color:white;background:#087cf0;margin-bottom:3px
+}
+.mobile-menu-card b{font-size:15px}
+.mobile-menu-card small{font-size:12px;color:#52627a}
+.menu-customer>span,.menu-ledger>span{background:#0aae59}
+.menu-product>span,.menu-employee>span{background:#762de1}
+.menu-payment>span,.menu-settings>span{background:#f28b08}
+.menu-report>span{background:#087cf0}
+.mobile-recent-activity{
+  display:block;background:#fff;border:1px solid #dce8f8;border-radius:16px;
+  margin:16px 0 12px;overflow:hidden;box-shadow:0 3px 10px #164b8b12
+}
+.mobile-recent-heading{
+  display:flex;align-items:center;justify-content:space-between;
+  background:#eaf3ff;padding:12px;color:#123c7a
+}
+.mobile-recent-heading b{font-size:15px}
+.mobile-recent-heading button{background:transparent;color:#123c7a;padding:4px;font-size:12px}
+#mobileRecentRows{padding:10px 13px;color:#52627a;font-size:13px}
+#mobileRecentRows p{margin:4px 0}
+@media(max-width:900px){
+  #dashboard .dashboard-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mobile-menu-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
 </style>
 <link rel="manifest" href="manifest.json"> 
 </head>
