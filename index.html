@@ -335,6 +335,40 @@ th{background:#078447;color:white}
   }
 }
  
+
+/* MOBILE DASHBOARD REDESIGN - desktop layout remains unchanged */
+.mobile-dashboard-heading,.mobile-dashboard-section-title,.mobile-menu-grid,.mobile-recent-activity,.mobile-bottom-nav{display:none}
+@media(max-width:700px){
+ #dashboard .desktop-dashboard-title,.desktop-dashboard-card{display:none!important}
+ .mobile-dashboard-heading{display:flex;flex-direction:column;gap:3px;margin:2px 2px 13px;color:#123c7a;font-size:22px;font-weight:800}
+ .mobile-dashboard-heading small{font-size:13px;color:#58718e;font-weight:600}
+ #dashboard .dashboard-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:18px}
+ #dashboard .stat{border:0;border-radius:16px;min-height:105px;padding:13px 12px;color:white;box-shadow:0 4px 12px #173e7220;display:flex;flex-direction:column;justify-content:space-between}
+ #dashboard .stat span{font-size:13px;font-weight:700}
+ #dashboard .stat strong{font-size:23px;margin-top:9px;color:white}
+ #dashboard .stat-customers{background:linear-gradient(135deg,#087cf0,#0753c8)}
+ #dashboard .stat-products{background:linear-gradient(135deg,#10b95a,#078447)}
+ #dashboard .stat-sales{background:linear-gradient(135deg,#ff9b08,#f36b00)}
+ #dashboard .stat-payments{background:linear-gradient(135deg,#8546ed,#5220c8)}
+ .mobile-dashboard-section-title{display:flex;align-items:baseline;justify-content:space-between;margin:8px 2px 10px;color:#102d5d}
+ .mobile-dashboard-section-title b{font-size:18px}.mobile-dashboard-section-title small{font-size:12px;color:#718096}
+ .mobile-menu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .mobile-menu-card{background:#fff;color:#111b32;border:1px solid #dce8f8;border-radius:17px;min-height:116px;padding:12px 5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-shadow:0 3px 10px #164b8b16}
+ .mobile-menu-card>span{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-size:25px;color:white;background:#087cf0;margin-bottom:3px}
+ .mobile-menu-card b{font-size:15px}.mobile-menu-card small{font-size:12px;color:#52627a}
+ .menu-customer>span,.menu-ledger>span{background:#0aae59}.menu-product>span,.menu-employee>span{background:#762de1}.menu-payment>span,.menu-settings>span{background:#f28b08}.menu-report>span{background:#087cf0}
+ .mobile-recent-activity{display:block;background:#fff;border:1px solid #dce8f8;border-radius:16px;margin:16px 0 12px;overflow:hidden;box-shadow:0 3px 10px #164b8b12}
+ .mobile-recent-heading{display:flex;align-items:center;justify-content:space-between;background:#eaf3ff;padding:12px;color:#123c7a}
+ .mobile-recent-heading b{font-size:15px}.mobile-recent-heading button{background:transparent;color:#123c7a;padding:4px;font-size:12px}
+ #mobileRecentRows{padding:10px 13px;color:#52627a;font-size:13px}#mobileRecentRows p{margin:4px 0}
+ .mobile-bottom-nav{display:flex;position:fixed;z-index:1000;bottom:0;left:0;right:0;height:66px;background:#063b91;justify-content:space-around;align-items:center;padding:5px 3px calc(5px + env(safe-area-inset-bottom));box-shadow:0 -3px 14px #001d4a30}
+ .mobile-bottom-nav button{background:transparent;color:white;border-radius:12px;min-width:18%;height:54px;padding:3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+ .mobile-bottom-nav button span{font-size:22px}.mobile-bottom-nav button small{font-size:11px}
+ .mobile-bottom-nav button.mobile-bottom-active{background:#087cf0}
+ body:has(#appPage:not(.hidden)) .workspace{padding-bottom:78px}
+ .app-shell.mobile-page-open .mobile-bottom-nav{display:none}
+}
+
 </style>
 <link rel="manifest" href="manifest.json"> 
 </head>
@@ -396,17 +430,27 @@ th{background:#078447;color:white}
 <div id="message"></div>
 
 <section id="dashboard" class="page">
- <h2>Dashboard</h2>
- <div class="grid">
-  <div class="stat">कुल ग्राहक<strong id="totalCustomers">0</strong></div>
-  <div class="stat">कुल Products<strong id="totalProducts">0</strong></div>
-  <div class="stat">कुल बिक्री<strong id="totalSales">₹0</strong></div>
-  <div class="stat">कुल भुगतान<strong id="totalPayments">₹0</strong></div>
+ <div class="mobile-dashboard-heading"><span>नमस्ते! 👋</span><small>आज का आपका बिजनेस सारांश</small></div>
+ <h2 class="desktop-dashboard-title">Dashboard</h2>
+ <div class="grid dashboard-stats">
+  <div class="stat stat-customers"><span>👥 कुल ग्राहक</span><strong id="totalCustomers">0</strong></div>
+  <div class="stat stat-products"><span>📦 कुल उत्पाद</span><strong id="totalProducts">0</strong></div>
+  <div class="stat stat-sales"><span>🛒 कुल बिक्री</span><strong id="totalSales">₹0</strong></div>
+  <div class="stat stat-payments"><span>₹ कुल भुगतान</span><strong id="totalPayments">₹0</strong></div>
  </div>
- <div class="card">
-  <h3>Govind Dairy Products</h3>
-  <p>आपका अकाउंट क्लाउड से जुड़ा हुआ है।</p>
+ <div class="mobile-dashboard-section-title"><b>मुख्य सुविधाएँ</b><small>अपना काम चुनें</small></div>
+ <div class="mobile-menu-grid">
+  <button class="mobile-menu-card menu-sale" onclick="mobileDashboardOpen('sales')"><span>🛒</span><b>Sale Entry</b><small>बिक्री एंट्री</small></button>
+  <button class="mobile-menu-card menu-customer" onclick="mobileDashboardOpen('customers')"><span>👥</span><b>Customers</b><small>ग्राहक</small></button>
+  <button class="mobile-menu-card menu-product" onclick="mobileDashboardOpen('products')"><span>📦</span><b>Products</b><small>उत्पाद</small></button>
+  <button class="mobile-menu-card menu-payment" onclick="mobileDashboardOpen('payments')"><span>🧾</span><b>Payment</b><small>भुगतान</small></button>
+  <button class="mobile-menu-card menu-ledger" onclick="mobileDashboardOpen('ledger')"><span>📒</span><b>Customer Ledger</b><small>ग्राहक खाता</small></button>
+  <button class="mobile-menu-card menu-report" onclick="mobileDashboardOpen('reports')"><span>📊</span><b>Reports</b><small>रिपोर्ट्स</small></button>
+  <button class="mobile-menu-card menu-employee" onclick="mobileDashboardOpen('employees')"><span>🧑‍🤝‍🧑</span><b>Employees</b><small>कर्मचारी</small></button>
+  <button class="mobile-menu-card menu-settings" onclick="mobileDashboardOpen('settings')"><span>⚙️</span><b>Settings</b><small>सेटिंग्स</small></button>
  </div>
+ <div class="mobile-recent-activity"><div class="mobile-recent-heading"><b>🕒 हाल की गतिविधि</b><button onclick="mobileDashboardOpen('reports')">सभी देखें →</button></div><div id="mobileRecentRows"><p>हाल की गतिविधियाँ यहाँ दिखाई देंगी।</p></div></div>
+ <div class="card desktop-dashboard-card"><h3>Govind Dairy Products</h3><p>आपका अकाउंट क्लाउड से जुड़ा हुआ है।</p></div>
 </section>
 
 <section id="customers" class="page hidden">
@@ -864,6 +908,13 @@ th{background:#078447;color:white}
 </main>
 <footer>GOVIND DAIRY PRODUCTS</footer>
  </div>
+ <div class="mobile-bottom-nav">
+  <button class="mobile-bottom-active" onclick="mobileDashboardHome()"><span>⌂</span><small>होम</small></button>
+  <button onclick="mobileDashboardOpen('sales')"><span>🛒</span><small>बिक्री</small></button>
+  <button onclick="mobileDashboardOpen('reports')"><span>📊</span><small>रिपोर्ट</small></button>
+  <button onclick="mobileDashboardOpen('customers')"><span>👥</span><small>ग्राहक</small></button>
+  <button onclick="mobileDashboardOpen('settings')"><span>☷</span><small>More</small></button>
+ </div>
 </div>
 </section>
 
@@ -975,6 +1026,15 @@ function mobileFindNavButton(id){
   return action.includes("showPage('"+id+"'") ||
          action.includes('showPage("'+id+'"');
  });
+}
+
+function mobileDashboardOpen(id){
+ const btn=mobileFindNavButton(id);
+ showPage(id,btn);
+}
+function mobileDashboardHome(){
+ const btn=mobileFindNavButton("dashboard");
+ showPage("dashboard",btn);
 }
 
 function mobileGoBack(){
@@ -1175,6 +1235,20 @@ async function savePaymentReceipt(){
  message.style.color="#267849";
 }
  
+async function loadMobileRecentActivity(){
+ const box=document.getElementById("mobileRecentRows");
+ if(!box)return;
+ const rows=[];
+ try{
+  const {data:salesData}=await db.from("sales").select("bill_number,bill_date,current_bill_amount,created_at").eq("store_id",storeId).order("created_at",{ascending:false}).limit(3);
+  (salesData||[]).forEach(x=>rows.push({time:x.created_at||x.bill_date,text:"🛒 बिल नं. "+(x.bill_number||"Sale")+" • ₹"+Number(x.current_bill_amount||0).toFixed(2)}));
+  const {data:paymentData}=await db.from("payment_receipts").select("receipt_number,payment_date,amount,created_at").eq("store_id",storeId).order("created_at",{ascending:false}).limit(3);
+  (paymentData||[]).forEach(x=>rows.push({time:x.created_at||x.payment_date,text:"💳 रसीद नं. "+(x.receipt_number||"Payment")+" • ₹"+Number(x.amount||0).toFixed(2)}));
+ }catch(e){ }
+ rows.sort((a,b)=>new Date(b.time||0)-new Date(a.time||0));
+ box.innerHTML=rows.slice(0,4).map(x=>"<p>"+x.text+"</p>").join("")||"<p>अभी कोई बिक्री या भुगतान दर्ज नहीं है।</p>";
+}
+
 async function loadData(){
  document.getElementById("cloudStatus").textContent="● Cloud Sync चालू";
 
@@ -1199,6 +1273,7 @@ async function loadData(){
  if(paymentDate){
   paymentDate.value=new Date().toLocaleDateString("en-CA");
  }
+ await loadMobileRecentActivity();
 }
 
 async function loadSaleOptions(){
