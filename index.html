@@ -1192,15 +1192,26 @@ async function loadApp(){
  userRole=member.role;
  userPermissions=member.permissions||{};
 
- document.getElementById("userRole").textContent=
-  userRole==="owner"?"Owner":"Employee";
+ const isOwner=userRole==="owner";
+ const roleName=document.getElementById("userRole");
+ const displayName=document.getElementById("userDisplayName");
+ if(roleName){
+  roleName.textContent=isOwner?"Owner":"";
+  roleName.style.display=isOwner?"":"none";
+ }
+ if(displayName){
+  displayName.textContent=isOwner?(localStorage.getItem("gdp_owner_name")||"Owner"):"Employee";
+ }
 
- document.querySelector('nav button[onclick*="employees"]')
- .classList.toggle("hidden",userRole!=="owner");
- if(userRole!=="owner" && document.getElementById("employees").classList.contains("hidden")===false){
- document.getElementById("employees").classList.add("hidden");
- document.getElementById("dashboard").classList.remove("hidden");
-}
+ // Employee Management केवल Owner को दिखे; मोबाइल Dashboard card भी छिपे।
+ document.querySelectorAll('nav button[onclick*="employees"], .mobile-menu-card[onclick*="employees"]').forEach(el=>{
+  el.classList.toggle("hidden",!isOwner);
+  el.style.display=isOwner?"":"none";
+ });
+ if(!isOwner){
+  document.getElementById("employees").classList.add("hidden");
+  document.getElementById("dashboard").classList.remove("hidden");
+ }
  
  document.getElementById("loginPage").classList.add("hidden");
  document.getElementById("appPage").classList.remove("hidden");
@@ -3883,7 +3894,12 @@ function applyShopProfile({ownerName,shopName,address,mobile}={}){
   const titleEl=document.querySelector(".brand-copy h2");
   const loginTitle=document.querySelector("#loginPage .login-title");
   const loginAddress=document.getElementById("loginShopAddress");
-  if(ownerEl) ownerEl.textContent=owner;
+  if(ownerEl) ownerEl.textContent=userRole==="owner"?owner:"Employee";
+  const roleEl=document.getElementById("userRole");
+  if(roleEl){
+    roleEl.textContent=userRole==="owner"?"Owner":"";
+    roleEl.style.display=userRole==="owner"?"":"none";
+  }
   if(titleEl) titleEl.textContent=shop;
   if(loginTitle) loginTitle.textContent=shop;
   if(loginAddress){
