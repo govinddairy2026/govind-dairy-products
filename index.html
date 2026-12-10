@@ -496,7 +496,21 @@ th{background:#078447;color:white}
   <label>Password</label>
   <input id="loginPassword" type="password" placeholder="अपना Password लिखें">
   <button style="width:100%" id="loginButton" onclick="login()">Login</button>
+  <button type="button" class="light" style="width:100%;margin-top:10px" id="forgotPasswordButton" onclick="requestPasswordReset()">Forgot Password? / पासवर्ड भूल गए?</button>
   <div id="loginMessage"></div>
+ </div>
+</section>
+
+<section id="passwordResetPage" class="login-wrap hidden">
+ <div class="card">
+  <h2 class="login-title">नया Password बनाएँ</h2>
+  <p style="text-align:center">अपना नया Password दो बार भरें।</p>
+  <label>नया Password</label>
+  <input id="newPassword" type="password" placeholder="नया Password लिखें" autocomplete="new-password">
+  <label>नया Password दोबारा लिखें</label>
+  <input id="confirmNewPassword" type="password" placeholder="Password फिर से लिखें" autocomplete="new-password">
+  <button style="width:100%" id="saveNewPasswordButton" onclick="saveNewPassword()">नया Password Save करें</button>
+  <div id="passwordResetMessage"></div>
  </div>
 </section>
 
@@ -1045,6 +1059,83 @@ let editingSaleId=null;
 let editingSaleData=null;
 let userPermissions={};
 
+db.auth.onAuthStateChange((event, session) => {
+ if(event === "PASSWORD_RECOVERY"){
+  document.getElementById("loginPage").classList.add("hidden");
+  document.getElementById("appPage").classList.add("hidden");
+  document.getElementById("passwordResetPage").classList.remove("hidden");
+  document.getElementById("passwordResetMessage").textContent="";
+ }
+});
+
+function setResetMessage(text,isError=false){
+ const el=document.getElementById("passwordResetMessage");
+ el.textContent=text;
+ el.style.color=isError?"#bd3333":"#267849";
+}
+
+async function requestPasswordReset(){
+ const email=document.getElementById("loginEmail").value.trim();
+ const out=document.getElementById("loginMessage");
+ const btn=document.getElementById("forgotPasswordButton");
+
+ if(!email){
+  out.textContent="पहले अपना Email लिखें।";
+  out.style.color="#bd3333";
+  document.getElementById("loginEmail").focus();
+  return;
+ }
+
+ btn.disabled=true;
+ out.style.color="#267849";
+ out.textContent="Password reset link भेजा जा रहा है...";
+ try{
+  const redirectTo=window.location.origin+window.location.pathname;
+  const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo});
+  if(error) throw error;
+  out.textContent="अगर यह Email आपके खाते में registered है, तो उस पर Password Reset link भेज दिया गया है। Email खोलकर link पर click करें।";
+ }catch(error){
+  out.style.color="#bd3333";
+  out.textContent="Reset link नहीं भेजा जा सका: "+(error.message||error);
+ }finally{
+  btn.disabled=false;
+ }
+}
+
+async function saveNewPassword(){
+ const password=document.getElementById("newPassword").value;
+ const confirmPassword=document.getElementById("confirmNewPassword").value;
+ const btn=document.getElementById("saveNewPasswordButton");
+
+ if(password.length<6){
+  setResetMessage("Password कम से कम 6 अक्षर का रखें।",true);
+  return;
+ }
+ if(password!==confirmPassword){
+  setResetMessage("दोनों Password एक जैसे नहीं हैं।",true);
+  return;
+ }
+
+ btn.disabled=true;
+ setResetMessage("नया Password Save हो रहा है...");
+ try{
+  const {error}=await db.auth.updateUser({password});
+  if(error) throw error;
+  setResetMessage("Password सफलतापूर्वक बदल गया। अब नए Password से Login करें।");
+  document.getElementById("newPassword").value="";
+  document.getElementById("confirmNewPassword").value="";
+  await db.auth.signOut();
+  document.getElementById("passwordResetPage").classList.add("hidden");
+  document.getElementById("loginPage").classList.remove("hidden");
+  document.getElementById("loginMessage").style.color="#267849";
+  document.getElementById("loginMessage").textContent="Password बदल गया है। नए Password से Login करें।";
+ }catch(error){
+  setResetMessage("Password Update नहीं हुआ: "+(error.message||error),true);
+ }finally{
+  btn.disabled=false;
+ }
+}
+
 function showMessage(text,isError=false){
  const el=document.getElementById("message");
  el.textContent=text;
@@ -1122,6 +1213,7 @@ async function logout(){
  currentUser=null;
  storeId=null;
  document.getElementById("appPage").classList.add("hidden");
+ document.getElementById("passwordResetPage").classList.add("hidden");
  document.getElementById("loginPage").classList.remove("hidden");
  document.getElementById("loginPassword").value="";
  document.getElementById("loginMessage").textContent="";
